@@ -23,12 +23,16 @@ export const MainLayout = () => {
     userInfo,
     showcaseMode,
     isShowcaseOwner,
+    allowTagAiTraining,
     openLogin,
     setShowcaseMode,
+    setAllowTagAiTraining,
     logout
   } = useAuth();
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savingAiPref, setSavingAiPref] = useState(false);
+  const [aiPrefError, setAiPrefError] = useState<string | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const lastTabPathRef = useRef<string>('/');
 
@@ -131,7 +135,7 @@ export const MainLayout = () => {
         </button>
 
         {settingsOpen && (
-          <div className="absolute top-full right-0 mt-2 w-64 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3 space-y-3 text-xs">
+          <div className="absolute top-full right-0 mt-2 w-72 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3 space-y-3 text-xs">
             {!isAuthenticated ? (
               <div className="space-y-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-semibold">
@@ -139,7 +143,7 @@ export const MainLayout = () => {
                   <span>Sample Data (Read-Only)</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Exploring the sample collection. Log in with a Bahai.works bot password to start your own.
+                  Exploring the sample collection. Log in with your Bahai.chat account to start your own.
                 </p>
                 <button
                   type="button"
@@ -156,7 +160,7 @@ export const MainLayout = () => {
               <div className="space-y-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 truncate">
                   <UserCircleIcon className="w-4 h-4 text-blue-500 flex-shrink-0" />
-                  <span className="truncate">{userInfo?.username || 'Logged In'}</span>
+                  <span className="truncate">{userInfo?.email || userInfo?.username || 'Logged In'}</span>
                 </div>
 
                 {!isShowcaseOwner && (
@@ -190,6 +194,52 @@ export const MainLayout = () => {
                     </div>
                   </div>
                 )}
+
+                <div className="pt-1 space-y-1.5">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Tags &amp; AI Learning
+                  </span>
+                  <label className="flex items-start gap-2 cursor-pointer select-none text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={allowTagAiTraining}
+                      disabled={savingAiPref}
+                      onChange={async (e) => {
+                        const nextVal = e.target.checked;
+                        setSavingAiPref(true);
+                        setAiPrefError(null);
+                        try {
+                          await setAllowTagAiTraining(nextVal);
+                        } catch {
+                          setAiPrefError('Could not save setting. Please try again.');
+                        } finally {
+                          setSavingAiPref(false);
+                        }
+                      }}
+                      className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800"
+                    />
+                    <span>
+                      Allow my tags to be used to help AI learn about the meaning of Bahá’í texts
+                    </span>
+                  </label>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed pl-5">
+                    Tags always stay private to your account.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        const from = location.pathname === '/help' ? lastTabPathRef.current : location.pathname;
+                        navigate(`/help?section=tags&from=${encodeURIComponent(from || '/')}`);
+                      }}
+                      className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                    >
+                      Learn more
+                    </button>
+                  </p>
+                  {aiPrefError && (
+                    <p className="text-[10px] text-red-600 dark:text-red-400 pl-5">{aiPrefError}</p>
+                  )}
+                </div>
 
                 <button
                   type="button"

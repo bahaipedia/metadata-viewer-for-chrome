@@ -4,6 +4,7 @@ import { LinkIcon, MagnifyingGlassIcon } from '@heroicons/react/24/solid';
 import { useSelection } from '@/side_panel/context/SelectionContext';
 import { useAuth } from '@/side_panel/context/AuthContext';
 import { BottomPageSection, DirectoryFolder } from '@/side_panel/components/StackedDirectory';
+import { PrivacyNoticeBanner } from '@/side_panel/components/PrivacyNoticeBanner';
 import { useApi } from '@/hooks/useApi';
 import { StagedItem } from '@/utils/types';
 
@@ -610,6 +611,9 @@ export const RelationshipManager = () => {
                 )}
             </div>
         </div>
+
+        {/* First-run Public Sharing Notice */}
+        <PrivacyNoticeBanner variant="public" helpSection="link" fromPath="/relations" />
 
         {/* Bottom Page Summary */}
         {relationships.length > 0 && (

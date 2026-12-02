@@ -4,6 +4,7 @@ import { ChatBubbleLeftRightIcon, MagnifyingGlassIcon, PlusIcon } from '@heroico
 import { useSelection } from '@/side_panel/context/SelectionContext';
 import { useAuth } from '@/side_panel/context/AuthContext';
 import { BottomPageSection, DirectoryFolder } from '@/side_panel/components/StackedDirectory';
+import { PrivacyNoticeBanner } from '@/side_panel/components/PrivacyNoticeBanner';
 import { useApi } from '@/hooks/useApi';
 import { LogicalUnit, PageMetadata } from '@/utils/types';
 
@@ -445,6 +446,9 @@ export const QAManager = () => {
             )}
           </div>
         </div>
+
+        {/* First-run Public Sharing Notice */}
+        <PrivacyNoticeBanner variant="public" helpSection="qa" fromPath="/qa" />
 
         {/* Bottom Page Summary */}
         {pageQAs.length > 0 && (

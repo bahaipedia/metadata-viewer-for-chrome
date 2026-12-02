@@ -288,36 +288,41 @@ async function fetchBatchData(sourceCode: string, pageIds: number[]) {
 }
 
 // 4. AUTH HANDSHAKE
-async function performHandshake(credentials?: {username: string, password: string}) {
+async function performHandshake(credentials?: {email: string, password: string}) {
     try {
-        if (!credentials) return { success: false, error: "Credentials missing" };
+        if (!credentials || !credentials.email || !credentials.password) {
+            return { success: false, error: "Email and password are required." };
+        }
         
         const response = await fetch(`${API_BASE}/auth/verify-session`, {
             method: "POST",
             headers: getHeaders(), 
             body: JSON.stringify({ 
-                username: credentials.username, 
-                bot_password: credentials.password 
+                email: credentials.email.trim(), 
+                password: credentials.password 
             })
         });
 
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-            return { success: false, error: `Login Failed: ${response.statusText}` };
+            return { success: false, error: data.error || `Login Failed: ${response.statusText}` };
         }
 
-        const data = await response.json();
+        const displayEmail = data.email || data.username || credentials.email.trim();
         await chrome.storage.local.set({ 
             api_token: data.token,
             showcase_mode: false,
             user_info: {
                 uid: data.uid,
-                username: data.username,
+                email: displayEmail,
+                username: displayEmail,
                 role: data.role,
-                is_showcase_owner: Boolean(data.is_showcase_owner)
+                is_showcase_owner: Boolean(data.is_showcase_owner),
+                allow_tag_ai_training: data.allow_tag_ai_training !== false
             }
         });
 
-        return { success: true, user: data.username };
+        return { success: true, user: displayEmail };
 
     } catch (err: any) {
         return { success: false, error: err.message };

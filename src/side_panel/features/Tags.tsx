@@ -4,6 +4,7 @@ import { useSelection } from '@/side_panel/context/SelectionContext';
 import { useAuth } from '@/side_panel/context/AuthContext';
 import { TaxonomyExplorer } from './TaxonomyExplorer';
 import { TagInput, Tag } from '../components/TagInput';
+import { PrivacyNoticeBanner } from '../components/PrivacyNoticeBanner';
 import { useApi } from '@/hooks/useApi';
 import { 
     MagnifyingGlassIcon, UserIcon, BuildingLibraryIcon, 
@@ -714,6 +715,11 @@ export const Tags = () => {
             readOnly={isReadOnly}
         />
       </div>
+
+      {/* First-run Privacy & AI Notice */}
+      {!isEditorVisible && (
+        <PrivacyNoticeBanner variant="tags" helpSection="tags" fromPath="/" />
+      )}
 
       {/* Editor Pane (Dynamic Content) */}
       {isEditorVisible && (

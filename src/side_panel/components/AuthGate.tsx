@@ -10,15 +10,15 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
   const [error, setError] = useState<string | null>(null);
   
   // State for Credentials
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
 
   // Load saved credentials when the component mounts
   useEffect(() => {
-    chrome.storage.local.get(['saved_username', 'saved_password'], (result) => {
-      if (result.saved_username) {
-        setUsername(result.saved_username);
+    chrome.storage.local.get(['saved_email', 'saved_password'], (result) => {
+      if (result.saved_email) {
+        setEmail(result.saved_email);
         setRememberMe(true);
       }
       if (result.saved_password) {
@@ -36,23 +36,23 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
       // Send credentials to Background Script
       const response = await chrome.runtime.sendMessage({ 
         type: 'PERFORM_HANDSHAKE',
-        credentials: { username, password }
+        credentials: { email: email.trim(), password }
       });
 
       if (response && response.success) {
         // Handle Remember Me logic on successful login
         if (rememberMe) {
           await chrome.storage.local.set({
-            saved_username: username,
+            saved_email: email.trim(),
             saved_password: password
           });
         } else {
-          await chrome.storage.local.remove(['saved_username', 'saved_password']);
+          await chrome.storage.local.remove(['saved_email', 'saved_password', 'saved_username']);
         }
 
         onLogin();
       } else {
-        setError(response.error || "Login failed.");
+        setError(response?.error || "Login failed.");
       }
     } catch (err) {
       setError("Extension error: Could not reach background service.");
@@ -77,6 +77,18 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
           B
         </div>
         <h2 className="mt-4 text-xl font-bold text-slate-800 dark:text-slate-100">Text Annotation Tool</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Sign in with your{' '}
+          <a
+            href="https://bahai.chat"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+          >
+            Bahai.chat
+          </a>{' '}
+          account
+        </p>
       </div>
 
       {error && (
@@ -87,16 +99,16 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
 
       <form onSubmit={handleConnect} className="w-full space-y-3">
         <input 
-          type="text" 
-          placeholder="Username (e.g. Sarah@Annotation)"
+          type="email" 
+          placeholder="Bahai.chat Email"
           className="w-full p-2 text-sm border rounded dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
-          value={username}
-          onChange={e => setUsername(e.target.value)}
+          value={email}
+          onChange={e => setEmail(e.target.value)}
           required
         />
         <input 
           type="password" 
-          placeholder="Bot Password"
+          placeholder="Password"
           className="w-full p-2 text-sm border rounded dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
           value={password}
           onChange={e => setPassword(e.target.value)}
@@ -120,29 +132,24 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
           disabled={loading}
           className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow-sm disabled:opacity-50"
         >
-          {loading ? 'Authenticating...' : 'Log In'}
+          {loading ? 'Signing in...' : 'Log In'}
         </button>
       </form>
 
-      <div className="mt-6 text-xs text-slate-400 text-left dark:text-slate-500">
-        <p className="mb-1 font-semibold">How to get a Bot Password:</p>
-        <ol className="list-decimal pl-4 space-y-1">
-          <li>
-            Go to{' '}
-            <a
-              href="https://bahai.works/Special:BotPasswords"
-              target="_blank"
-              rel="noreferrer"
-              className="font-bold text-blue-500 hover:underline"
-            >
-              Special:BotPasswords
-            </a>{' '}
-            on Bahai.works
-          </li>
-          <li>Create a new bot (e.g. named "AnnotationTool")</li>
-          <li>Grant it <b>High-volume editing</b></li>
-          <li>Copy the password generated there.</li>
-        </ol>
+      <div className="mt-6 text-xs text-slate-500 text-left dark:text-slate-400 w-full space-y-1.5">
+        <p className="font-semibold text-slate-600 dark:text-slate-300">Need an account?</p>
+        <p className="leading-relaxed">
+          Create a free account at{' '}
+          <a
+            href="https://bahai.chat/register"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+          >
+            bahai.chat/register
+          </a>{' '}
+          and verify your email address, then sign in above.
+        </p>
       </div>
     </div>
   );

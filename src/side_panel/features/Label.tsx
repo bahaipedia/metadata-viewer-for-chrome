@@ -5,6 +5,7 @@ import { useSelection } from '@/side_panel/context/SelectionContext';
 import { useAuth } from '@/side_panel/context/AuthContext';
 import { UnitForm } from '@/side_panel/components/UnitForm';
 import { BottomPageSection, DirectoryFolder } from '@/side_panel/components/StackedDirectory';
+import { PrivacyNoticeBanner } from '@/side_panel/components/PrivacyNoticeBanner';
 import { useApi } from '@/hooks/useApi';
 import { LogicalUnit } from '@/utils/types';
 
@@ -322,6 +323,9 @@ export const Label = () => {
                 )}
             </div>
         </div>
+
+        {/* First-run Public Sharing Notice */}
+        <PrivacyNoticeBanner variant="public" helpSection="label" fromPath="/label" />
 
         {/* Bottom Page Summary */}
         {pageUnits.length > 0 && (

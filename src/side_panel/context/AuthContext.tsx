@@ -4,9 +4,11 @@ const API_BASE = "https://digitalbahairesources.org";
 
 export interface StoredUserInfo {
   uid?: number;
+  email?: string;
   username: string;
   role: string;
   is_showcase_owner?: boolean;
+  allow_tag_ai_training?: boolean;
 }
 
 interface AuthContextType {
@@ -17,9 +19,11 @@ interface AuthContextType {
   isReadOnly: boolean;
   showLogin: boolean;
   workspaceKey: number;
+  allowTagAiTraining: boolean;
   openLogin: () => void;
   closeLogin: () => void;
   setShowcaseMode: (enabled: boolean) => Promise<void>;
+  setAllowTagAiTraining: (enabled: boolean) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -33,7 +37,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [workspaceKey, setWorkspaceKey] = useState(0);
 
   const hydrateSessionMeta = async (token: string, existingInfo?: StoredUserInfo | null) => {
-    if (existingInfo && typeof existingInfo.is_showcase_owner === 'boolean') return;
+    if (
+      existingInfo &&
+      typeof existingInfo.is_showcase_owner === 'boolean' &&
+      typeof existingInfo.allow_tag_ai_training === 'boolean'
+    ) {
+      return;
+    }
     try {
       const manifest = chrome.runtime.getManifest();
       const res = await fetch(`${API_BASE}/api/session`, {
@@ -46,11 +56,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       });
       if (!res.ok) return;
       const data = await res.json();
+      const displayEmail = data.email || existingInfo?.email || existingInfo?.username || 'User';
       const updated: StoredUserInfo = {
-        username: existingInfo?.username || 'User',
+        email: displayEmail,
+        username: displayEmail,
         role: existingInfo?.role || 'user',
         uid: data.uid,
-        is_showcase_owner: Boolean(data.is_showcase_owner)
+        is_showcase_owner: Boolean(data.is_showcase_owner),
+        allow_tag_ai_training: data.allow_tag_ai_training !== false
       };
       setUserInfo(updated);
       await chrome.storage.local.set({ user_info: updated });
@@ -108,11 +121,52 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const isReadOnly = !isAuthenticated || (showcaseMode && !isShowcaseOwner);
+  const allowTagAiTraining = userInfo?.allow_tag_ai_training !== false;
 
   const setShowcaseMode = async (enabled: boolean) => {
     await chrome.storage.local.set({ showcase_mode: enabled });
     await chrome.storage.local.remove(['linkerState']);
     chrome.runtime.sendMessage({ type: 'REFRESH_HIGHLIGHTS' }).catch(() => {});
+  };
+
+  const setAllowTagAiTraining = async (enabled: boolean) => {
+    const storage = await chrome.storage.local.get(['api_token', 'user_info']);
+    const token = storage.api_token;
+    if (!token) return;
+
+    const prevInfo: StoredUserInfo | null = storage.user_info || userInfo;
+    const optimistic: StoredUserInfo = {
+      ...(prevInfo || { username: 'User', role: 'user' }),
+      allow_tag_ai_training: enabled
+    };
+    setUserInfo(optimistic);
+
+    try {
+      const manifest = chrome.runtime.getManifest();
+      const res = await fetch(`${API_BASE}/api/user/preferences`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          'X-Client-Version': manifest.version
+        },
+        body: JSON.stringify({ allow_tag_ai_training: enabled })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Failed to save preference (${res.status})`);
+      }
+      const data = await res.json();
+      const confirmed: StoredUserInfo = {
+        ...optimistic,
+        allow_tag_ai_training: data.allow_tag_ai_training !== false
+      };
+      setUserInfo(confirmed);
+      await chrome.storage.local.set({ user_info: confirmed });
+    } catch (err) {
+      if (prevInfo) setUserInfo(prevInfo);
+      throw err;
+    }
   };
 
   const logout = async () => {
@@ -130,9 +184,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isReadOnly,
         showLogin,
         workspaceKey,
+        allowTagAiTraining,
         openLogin: () => setShowLogin(true),
         closeLogin: () => setShowLogin(false),
         setShowcaseMode,
+        setAllowTagAiTraining,
         logout
       }}
     >
