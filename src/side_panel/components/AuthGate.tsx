@@ -97,17 +97,25 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
         </div>
       )}
 
-      <form onSubmit={handleConnect} className="w-full space-y-3">
+      <form onSubmit={handleConnect} autoComplete="on" className="w-full space-y-3">
+        <label htmlFor="login-email" className="sr-only">Bahai.chat Email</label>
         <input 
+          id="login-email"
+          name="email"
           type="email" 
+          autoComplete="email"
           placeholder="Bahai.chat Email"
           className="w-full p-2 text-sm border rounded dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
           value={email}
           onChange={e => setEmail(e.target.value)}
           required
         />
+        <label htmlFor="login-password" className="sr-only">Password</label>
         <input 
+          id="login-password"
+          name="password"
           type="password" 
+          autoComplete="current-password"
           placeholder="Password"
           className="w-full p-2 text-sm border rounded dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
           value={password}

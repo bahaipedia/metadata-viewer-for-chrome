@@ -8,6 +8,8 @@ let cachedUnits: LogicalUnit[] = [];
 let hasLoadedUnits: boolean = false;
 let currentMode: string = 'TAXONOMY_MODE';
 let pendingScrollId: number | null = null;
+let cancelPendingScrollWait: (() => void) | null = null;
+let activeFlashTimeout: ReturnType<typeof setTimeout> | null = null;
 const fetchedIds = new Set<string>();
 let currentBrokenUnits: LogicalUnit[] = [];
 let isDarkTheme: boolean = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -602,39 +604,105 @@ const renderHighlights = () => {
     }
 };
 
+// Wait until smooth scrolling settles (handles window and nested scroll containers)
+const waitForScrollToFinish = (onDone: () => void) => {
+    if (cancelPendingScrollWait) {
+        cancelPendingScrollWait();
+        cancelPendingScrollWait = null;
+    }
+
+    let finished = false;
+    let scrollStarted = false;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let noScrollTimer: ReturnType<typeof setTimeout> | null = null;
+    let maxTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+        document.removeEventListener('scroll', onScroll, true);
+        document.removeEventListener('scrollend', onScrollEnd, true);
+        if (settleTimer) clearTimeout(settleTimer);
+        if (noScrollTimer) clearTimeout(noScrollTimer);
+        if (maxTimer) clearTimeout(maxTimer);
+        if (cancelPendingScrollWait === cancel) {
+            cancelPendingScrollWait = null;
+        }
+    };
+
+    const cancel = () => {
+        finished = true;
+        cleanup();
+    };
+
+    const finish = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        onDone();
+    };
+
+    const onScroll = () => {
+        scrollStarted = true;
+        if (noScrollTimer) {
+            clearTimeout(noScrollTimer);
+            noScrollTimer = null;
+        }
+        if (settleTimer) clearTimeout(settleTimer);
+        settleTimer = setTimeout(finish, 150);
+    };
+
+    const onScrollEnd = () => {
+        finish();
+    };
+
+    cancelPendingScrollWait = cancel;
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('scrollend', onScrollEnd, { capture: true, passive: true });
+
+    // If element is already centered in view, no scroll events will fire
+    noScrollTimer = setTimeout(() => {
+        if (!scrollStarted) finish();
+    }, 150);
+
+    // Safety cap in case scrollend never fires on an unusual container
+    maxTimer = setTimeout(finish, 3000);
+};
+
+const flashUnitElements = (unitId: number) => {
+    if (activeFlashTimeout) {
+        clearTimeout(activeFlashTimeout);
+        activeFlashTimeout = null;
+    }
+    document.querySelectorAll('.rag-highlight-flash').forEach(el => {
+        el.classList.remove('rag-highlight-flash');
+    });
+
+    const elements = document.querySelectorAll(`.rag-highlight[data-unit-id="${unitId}"]`);
+    elements.forEach(el => el.classList.add('rag-highlight-flash'));
+
+    activeFlashTimeout = setTimeout(() => {
+        elements.forEach(el => el.classList.remove('rag-highlight-flash'));
+        activeFlashTimeout = null;
+    }, 1500);
+};
+
 // Helper to perform the scroll with Retry Logic
 const attemptScroll = (attempts = 10) => {
     if (!pendingScrollId) return;
 
+    const targetId = pendingScrollId;
     // Select ALL fragments for this unit, not just the first one
-    const elements = document.querySelectorAll(`.rag-highlight[data-unit-id="${pendingScrollId}"]`);
+    const elements = document.querySelectorAll(`.rag-highlight[data-unit-id="${targetId}"]`);
     
     if (elements.length > 0) {
-        // Scroll to the first element
-        elements[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-        
-        // Check Dark Mode for Flash Color
-        const isDark = isDarkTheme;
-        const flashColor = isDark ? "rgba(250, 204, 21, 0.4)" : "rgba(255, 235, 59, 0.8)";
+        pendingScrollId = null; // Clear queue
 
-        // Flash ALL elements
-        elements.forEach(node => {
-            const el = node as HTMLElement;
-            const originalTransition = el.style.transition;
-            const originalBg = el.style.backgroundColor;
-            
-            el.style.transition = "background-color 0.5s ease";
-            el.style.backgroundColor = flashColor; 
-
-            setTimeout(() => {
-                el.style.backgroundColor = originalBg;
-                setTimeout(() => {
-                    el.style.transition = originalTransition;
-                }, 500);
-            }, 1500);
+        // Wait for smooth scroll to settle before flashing so the flash is visible on long pages
+        waitForScrollToFinish(() => {
+            flashUnitElements(targetId);
         });
 
-        pendingScrollId = null; // Clear queue
+        // Scroll to the first element
+        elements[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else if (attempts > 0) {
         // NOT FOUND YET: Retry in 250ms
         setTimeout(() => attemptScroll(attempts - 1), 250);

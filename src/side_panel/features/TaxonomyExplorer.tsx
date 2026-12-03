@@ -18,12 +18,14 @@ import { CSS } from '@dnd-kit/utilities';
 interface TreeNode extends DefinedTag {
   children: TreeNode[];
   units?: LogicalUnit[];
-  forceExpand?: boolean; 
+  forceExpand?: boolean;
+  showUnits?: boolean;
 }
 
 interface Props {
     filter: string;
     viewMode: 'tree' | 'flat';
+    highlightUnitId?: number | null;
     revealUnitId: number | null;
     refreshKey: number;
     onTagSelect: (tag: DefinedTag) => void;
@@ -47,17 +49,27 @@ const DoubleFolderIcon = ({ className = "w-4 h-4" }: { className?: string }) => 
 );
 
 export const TaxonomyExplorer: React.FC<Props> = ({ 
-    filter, viewMode, revealUnitId, refreshKey, 
+    filter, viewMode, highlightUnitId, revealUnitId, refreshKey, 
     onTagSelect, isSelectionMode, isEditMode, onTreeChange, 
     onEditTag, onUnitClick, onCreateTag, readOnly = false
 }) => {
+  const effectiveHighlightUnitId = highlightUnitId !== undefined ? highlightUnitId : revealUnitId;
   const { get } = useApi();
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [localTree, setLocalTree] = useState<TreeNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedNodeIds, setExpandedNodeIds] = useState<Set<number>>(new Set());
+  const [filterExpandedUnitIds, setFilterExpandedUnitIds] = useState<Set<number>>(new Set());
   const [activeDragId, setActiveDragId] = useState<number | null>(null);
   const [activeFocusId, setActiveFocusId] = useState<number | null>(null);
+
+  const normalizedFilter = filter.trim().toLowerCase();
+  const isFiltering = normalizedFilter.length > 0;
+
+  // Auto-collapse all snippets whenever the filter text changes
+  useEffect(() => {
+    setFilterExpandedUnitIds(new Set());
+  }, [filter]);
 
   // 1. Initial Load
   useEffect(() => {
@@ -165,20 +177,28 @@ export const TaxonomyExplorer: React.FC<Props> = ({
   // 4. Recursive Processing
   const processNodes = (nodes: TreeNode[]): TreeNode[] => {
     return nodes.map(node => {
-        const matchesText = node.label.toLowerCase().includes(filter.toLowerCase());
+        const matchesText = !isFiltering || node.label.toLowerCase().includes(normalizedFilter);
         const processedChildren = processNodes(node.children || []);
         
         const isExpandedInState = expandedNodeIds.has(node.id);
-        const shouldExpand = (!!filter && processedChildren.length > 0) || isExpandedInState;
+        const showChildren = isFiltering
+            ? processedChildren.length > 0
+            : isExpandedInState;
+        const showUnits = isFiltering
+            ? filterExpandedUnitIds.has(node.id)
+            : isExpandedInState;
 
         if (matchesText || processedChildren.length > 0) {
-            return { ...node, children: processedChildren, forceExpand: shouldExpand };
+            return { ...node, children: processedChildren, forceExpand: showChildren, showUnits };
         }
         return null;
     }).filter(Boolean) as TreeNode[];
   };
 
-  const displayTree = useMemo(() => processNodes(localTree), [localTree, filter, expandedNodeIds]);
+  const displayTree = useMemo(
+      () => processNodes(localTree),
+      [localTree, filter, expandedNodeIds, filterExpandedUnitIds]
+  );
 
   // Check for exact match to hide the button
   const hasExactMatch = useMemo(() => {
@@ -196,6 +216,17 @@ export const TaxonomyExplorer: React.FC<Props> = ({
   }, [displayTree, filter]);
 
   const handleToggleExpand = (id: number) => {
+      if (isFiltering) {
+          const newSet = new Set(filterExpandedUnitIds);
+          if (newSet.has(id)) newSet.delete(id);
+          else {
+              newSet.add(id);
+              setActiveFocusId(id);
+          }
+          setFilterExpandedUnitIds(newSet);
+          return;
+      }
+
       const newSet = new Set(expandedNodeIds);
       if (newSet.has(id)) newSet.delete(id);
       else {
@@ -222,11 +253,13 @@ export const TaxonomyExplorer: React.FC<Props> = ({
                   node={node} 
                   isEditMode={isEditMode}
                   onEditTag={onEditTag}
-                  highlightUnitId={revealUnitId}
+                  highlightUnitId={effectiveHighlightUnitId}
+                  autoScrollUnitId={revealUnitId}
                   refreshKey={refreshKey}
                   onTagSelect={onTagSelect}
                   isSelectionMode={isSelectionMode}
                   isExpanded={node.forceExpand || false}
+                  showUnits={node.showUnits || false}
                   onToggleExpand={handleToggleExpand}
                   onActivate={handleActivate}
                   activeFocusId={activeFocusId}
@@ -292,8 +325,8 @@ const RootDropZone = () => {
 };
 
 const TaxonomyNode = ({ 
-    node, isEditMode, onEditTag, highlightUnitId, refreshKey, 
-    onTagSelect, isSelectionMode, isExpanded, onToggleExpand, 
+    node, isEditMode, onEditTag, highlightUnitId, autoScrollUnitId, refreshKey, 
+    onTagSelect, isSelectionMode, isExpanded, showUnits, onToggleExpand, 
     onActivate, activeFocusId, onUnitClick
 }: any) => {
     const { get } = useApi();
@@ -319,18 +352,18 @@ const TaxonomyNode = ({
     }, [refreshKey]);
 
     useEffect(() => {
-        if (isExpanded && units.length === 0 && !isEditMode) {
+        if (showUnits && units.length === 0 && !isEditMode) {
              get(`/api/units?tag_id=${node.id}`).then(setUnits).catch(() => {});
         }
-    }, [isExpanded, refreshKey, isEditMode]);
+    }, [showUnits, refreshKey, isEditMode]);
 
     useEffect(() => {
-        if (activeUnitRef.current && highlightUnitId) {
+        if (activeUnitRef.current && autoScrollUnitId) {
             setTimeout(() => {
                 activeUnitRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, 100);
         }
-    }, [highlightUnitId, units, isExpanded]);
+    }, [autoScrollUnitId, units, showUnits]);
 
     const style = transform ? {
         transform: CSS.Translate.toString(transform),
@@ -348,12 +381,12 @@ const TaxonomyNode = ({
             onTagSelect(node);
         } else {
             onToggleExpand(node.id);
-            if (!isExpanded) onActivate(node.id);
+            if (!isExpanded && !showUnits) onActivate(node.id);
         }
     };
 
     const renderIcon = () => {
-        if (isExpanded) {
+        if (isExpanded || showUnits) {
             return <FolderOpenIcon className={`w-5 h-5 ${isActive ? 'text-blue-500' : 'text-blue-400'}`} />;
         }
         if (node.children && node.children.length > 0) {
@@ -397,20 +430,22 @@ const TaxonomyNode = ({
             </div>
 
             {/* Children & Units Container */}
-            {isExpanded && !isDragging && (
+            {(isExpanded || showUnits) && !isDragging && (
                 <div className="space-y-0.5">
                     {/* Render Children Tags */}
-                    {node.children.map((child: any) => (
+                    {isExpanded && node.children.map((child: any) => (
                         <TaxonomyNode 
                             key={child.id} 
                             node={child} 
                             isEditMode={isEditMode} 
                             onEditTag={onEditTag} 
                             highlightUnitId={highlightUnitId}
+                            autoScrollUnitId={autoScrollUnitId}
                             refreshKey={refreshKey}
                             onTagSelect={onTagSelect}
                             isSelectionMode={isSelectionMode}
                             isExpanded={child.forceExpand || false}
+                            showUnits={child.showUnits || false}
                             onToggleExpand={onToggleExpand}
                             onActivate={onActivate}
                             activeFocusId={activeFocusId}
@@ -419,7 +454,7 @@ const TaxonomyNode = ({
                     ))}
                     
                     {/* Render Units (Snippets) */}
-                    {!isEditMode && units.length > 0 && (
+                    {showUnits && !isEditMode && units.length > 0 && (
                         <div className="mt-1 rounded-md overflow-hidden">
                             {units.map((u: any) => {
                                 const isUnitSelected = highlightUnitId === u.id;

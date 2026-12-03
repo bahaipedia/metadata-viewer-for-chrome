@@ -2,6 +2,7 @@
 .rag-highlight {
   background-color: rgba(232, 245, 233, 0.6);
   cursor: pointer;
+  transition: background-color 0.5s ease;
 }
 
 /* Active Selection (When clicking a highlight) */
@@ -60,4 +61,13 @@
 .rag-dark .unit-type-default {
   background-color: rgba(71, 85, 105, 0.5); 
   border-bottom-color: #94a3b8;
+}
+
+/* Scroll-to-unit Flash Highlight */
+.rag-highlight.rag-highlight-flash {
+  background-color: rgba(255, 235, 59, 0.8);
+}
+
+.rag-dark .rag-highlight.rag-highlight-flash {
+  background-color: rgba(250, 204, 21, 0.4);
 }

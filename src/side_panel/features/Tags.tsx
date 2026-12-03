@@ -61,6 +61,7 @@ export const Tags = () => {
   const [editingTag, setEditingTag] = useState<DefinedTag | null>(null);
   const [selectedTags, setSelectedTags] = useState<Tag[]>([]); 
   const [isSaving, setIsSaving] = useState(false);
+  const [highlightedUnitId, setHighlightedUnitId] = useState<number | null>(null);
   const [revealUnitId, setRevealUnitId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const isEditModeRef = useRef(isEditMode);
@@ -192,6 +193,7 @@ export const Tags = () => {
         if (unit.broken_index && !isReadOnly) {
              setEditingUnit(unit);
              setRepairSelection(null);
+             setHighlightedUnitId(unit.id || null);
              setRevealUnitId(unit.id || null);
              return; 
         }
@@ -199,6 +201,8 @@ export const Tags = () => {
         // CASE 2: Tree Click -> Navigate Only
         if (fromTree) {
              setEditingUnit(null); 
+             setHighlightedUnitId(unit.id || null);
+             setRevealUnitId(null);
              if (unit.id) {
                  chrome.runtime.sendMessage({ type: 'NAVIGATE_TO_UNIT', unit_id: unit.id, ...unit });
              }
@@ -207,6 +211,7 @@ export const Tags = () => {
 
         // CASE 3: Page Click -> Open Editor
         setEditingUnit(unit);
+        setHighlightedUnitId(unit.id || null);
         setRevealUnitId(unit.id || null);
 
         setAuthor(unit.author || 'Undefined');
@@ -519,6 +524,7 @@ export const Tags = () => {
     clearSelection();
     setEditingUnit(null);
     setEditingTag(null);
+    setHighlightedUnitId(null);
     setRevealUnitId(null);
     setRepairSelection(null); 
     setForceRepairMode(false);
@@ -703,6 +709,7 @@ export const Tags = () => {
         <TaxonomyExplorer 
             filter={filterText} 
             viewMode={viewMode} 
+            highlightUnitId={highlightedUnitId}
             revealUnitId={revealUnitId}
             refreshKey={refreshKey}
             onTagSelect={handleTagClickFromTree}
