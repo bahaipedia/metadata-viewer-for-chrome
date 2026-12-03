@@ -8,7 +8,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         // The React UI
-        side_panel: resolve(__dirname, 'public/side_panel.html'),
+        side_panel: resolve(__dirname, 'side_panel.html'),
         // The Background Script
         service_worker: resolve(__dirname, 'src/background/service_worker.ts'),
         // The Content Script (Scraper & Highlighter)
