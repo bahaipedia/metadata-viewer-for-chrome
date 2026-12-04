@@ -119,7 +119,11 @@ export const HelpPage: React.FC = () => {
               </h4>
               <ul className="list-disc pl-4 space-y-1.5">
                 <li>
-                  <b>Tags (Tab 1) — Private:</b> Your tags, folder hierarchy, and highlights are private to your account and never shown to other extension users. By default, your tags may be used behind the scenes to help{' '}
+                  <b>Tags (Tab 1) — Private (with Optional Share Link):</b> Your tags, folder hierarchy, and highlights are private to your account by default—though you can organize them in a full-page view or enable a shareable public link anytime at{' '}
+                  <a href="https://bahai.chat/annotations" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                    bahai.chat/annotations
+                  </a>
+                  . By default, your tags may also be used behind the scenes to help{' '}
                   <a href="https://bahai.chat" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                     Bahai.chat
                   </a>{' '}
@@ -180,9 +184,13 @@ export const HelpPage: React.FC = () => {
             </div>
 
             <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/60 space-y-1">
-              <p className="font-semibold text-blue-800 dark:text-blue-300">Privacy &amp; AI Learning</p>
+              <p className="font-semibold text-blue-800 dark:text-blue-300">Web Workbench, Sharing &amp; AI Learning</p>
               <p>
-                Your tags and highlights are <b>private to your account</b> and are never visible to other extension users. By default, your tags may be used to help Bahai.chat’s AI learn about the meaning of Bahá’í texts. You can turn this off at any time in the <b>Settings</b> menu (top right).
+                Your tags and highlights stay <b>private by default</b>. Visit{' '}
+                <a href="https://bahai.chat/annotations" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                  bahai.chat/annotations
+                </a>{' '}
+                to browse and edit your tags in a full-screen layout or generate a secret shareable URL for friends and study groups. By default, your tags may be used to help Bahai.chat’s AI learn about the meaning of Bahá’í texts; you can turn this off anytime in <b>Settings</b>.
               </p>
             </div>
           </div>

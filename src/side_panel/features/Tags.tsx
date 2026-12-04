@@ -10,7 +10,7 @@ import {
     MagnifyingGlassIcon, UserIcon, BuildingLibraryIcon, 
     TrashIcon, PencilSquareIcon, CheckIcon, XMarkIcon,
     ChevronDownIcon, ExclamationTriangleIcon, ArrowPathIcon,
-    FolderIcon, ListBulletIcon
+    FolderIcon, ListBulletIcon, ArrowTopRightOnSquareIcon
 } from '@heroicons/react/24/solid';
 import { LogicalUnit, DefinedTag } from '@/utils/types';
 
@@ -674,6 +674,18 @@ export const Tags = () => {
                         </button>
                     </div>
                 )
+            )}
+
+            {!isEditMode && (
+                <a
+                    href="https://bahai.chat/annotations"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-2 text-slate-500 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded transition-colors dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-blue-400"
+                    title="Browse, manage & share highlights on Bahai.chat"
+                >
+                    <ArrowTopRightOnSquareIcon className="w-4 h-4" />
+                </a>
             )}
         </div>
       </div>

@@ -10,6 +10,7 @@ import {
   Cog6ToothIcon,
   QuestionMarkCircleIcon,
   ArrowRightOnRectangleIcon,
+  ArrowTopRightOnSquareIcon,
   UserCircleIcon,
   EyeIcon
 } from '@heroicons/react/24/solid';
@@ -254,6 +255,17 @@ export const MainLayout = () => {
                 </button>
               </div>
             )}
+
+            <a
+              href="https://bahai.chat/annotations"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setSettingsOpen(false)}
+              className="w-full flex items-center justify-between py-1.5 px-2 rounded bg-blue-50/70 hover:bg-blue-100/80 dark:bg-blue-950/30 dark:hover:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium transition-colors"
+            >
+              <span>Manage &amp; Share on Bahai.chat</span>
+              <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5 flex-shrink-0" />
+            </a>
 
             <button
               type="button"
