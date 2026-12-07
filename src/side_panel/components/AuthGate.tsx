@@ -123,16 +123,26 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
           required
         />
         
-        {/* Remember Me Checkbox */}
-        <div className="flex items-center text-sm text-slate-600 dark:text-slate-400 mb-2">
-          <input
-            type="checkbox"
-            id="rememberMe"
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-            className="mr-2 rounded border-slate-300 dark:border-slate-600"
-          />
-          <label htmlFor="rememberMe">Remember me</label>
+        {/* Remember Me Checkbox & Forgot Password */}
+        <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400 mb-2">
+          <div className="flex items-center">
+            <input
+              type="checkbox"
+              id="rememberMe"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="mr-2 rounded border-slate-300 dark:border-slate-600"
+            />
+            <label htmlFor="rememberMe">Remember me</label>
+          </div>
+          <a
+            href="https://bahai.chat/forgot-password"
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-slate-500 hover:text-blue-600 hover:underline dark:text-slate-400 dark:hover:text-blue-400"
+          >
+            Forgot password?
+          </a>
         </div>
         
         <button
