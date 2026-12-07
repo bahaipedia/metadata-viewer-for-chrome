@@ -1,5 +1,7 @@
 const API_BASE = "https://digitalbahairesources.org";
+const BAHAICHAT_BASE = "https://bahai.chat";
 const UNITS_ENDPOINT = "/api/units";
+let activeGooglePollRunId = 0;
 
 // Helper to get headers easily
 const getHeaders = (token?: string, showcaseMode?: boolean) => {
@@ -30,6 +32,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.type === 'PERFORM_HANDSHAKE') {
         performHandshake(request.credentials).then(sendResponse);
         return true; 
+    }
+
+    if (request.type === 'PERFORM_GOOGLE_HANDSHAKE') {
+        performGoogleHandshake().then(sendResponse);
+        return true;
+    }
+
+    if (request.type === 'CANCEL_GOOGLE_HANDSHAKE') {
+        activeGooglePollRunId += 1;
+        sendResponse({ success: true });
+        return true;
     }
 
     if (request.type === 'FETCH_PAGE_DATA') {
@@ -326,6 +339,95 @@ async function performHandshake(credentials?: {email: string, password: string})
 
     } catch (err: any) {
         return { success: false, error: err.message };
+    }
+}
+
+function generateRandomHex(byteLength: number): string {
+    const bytes = new Uint8Array(byteLength);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(text: string): Promise<string> {
+    const data = new TextEncoder().encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function sleepMs(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function performGoogleHandshake() {
+    const runId = ++activeGooglePollRunId;
+    try {
+        const sessionId = generateRandomHex(16);
+        const verifier = generateRandomHex(32);
+        const challenge = await sha256Hex(verifier);
+
+        const targetUrl = `${BAHAICHAT_BASE}/api/auth/google?ext_session=${sessionId}&ext_challenge=${challenge}`;
+        await chrome.tabs.create({ url: targetUrl, active: true });
+
+        const maxAttempts = 45; // ~90s total window
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            await sleepMs(2000);
+            if (runId !== activeGooglePollRunId) {
+                return { success: false, cancelled: true };
+            }
+
+            let response: Response;
+            try {
+                response = await fetch(`${API_BASE}/auth/google-extension-exchange`, {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ session_id: sessionId, verifier })
+                });
+            } catch {
+                continue;
+            }
+
+            if (response.status === 202) {
+                continue;
+            }
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.status !== 'ok' || !data.token) {
+                return {
+                    success: false,
+                    error: data.error || 'Google sign-in could not be completed.'
+                };
+            }
+
+            const displayEmail = data.email || data.username || 'User';
+            await chrome.storage.local.set({
+                api_token: data.token,
+                showcase_mode: false,
+                user_info: {
+                    uid: data.uid,
+                    email: displayEmail,
+                    username: displayEmail,
+                    role: data.role,
+                    is_showcase_owner: Boolean(data.is_showcase_owner),
+                    allow_tag_ai_training: data.allow_tag_ai_training !== false
+                }
+            });
+            await chrome.storage.local.remove(['saved_password']);
+
+            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                if (tabs[0]?.id) {
+                    chrome.tabs.sendMessage(tabs[0].id, { type: 'TRIGGER_DATA_RELOAD' });
+                }
+            });
+
+            return { success: true, user: displayEmail };
+        }
+
+        return {
+            success: false,
+            error: 'Google sign-in timed out. Please click "Continue with Google" to try again.'
+        };
+    } catch (err: any) {
+        return { success: false, error: err?.message || 'Could not start Google sign-in.' };
     }
 }
 

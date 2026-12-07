@@ -7,6 +7,7 @@ interface Props {
 
 export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   // State for Credentials
@@ -61,6 +62,30 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
     }
   };
 
+  const handleGoogleConnect = async () => {
+    setGoogleLoading(true);
+    setError(null);
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: 'PERFORM_GOOGLE_HANDSHAKE'
+      });
+      if (response && response.success) {
+        onLogin();
+      } else if (!response?.cancelled) {
+        setError(response?.error || "Google sign-in failed.");
+      }
+    } catch {
+      setError("Extension error: Could not reach background service.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleCancelGoogle = async () => {
+    await chrome.runtime.sendMessage({ type: 'CANCEL_GOOGLE_HANDSHAKE' }).catch(() => {});
+    setGoogleLoading(false);
+  };
+
   return (
     <div className="relative flex flex-col items-center justify-center h-screen p-6 bg-slate-50 text-center dark:bg-slate-950">
       {onCancel && (
@@ -96,6 +121,41 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
           {error}
         </div>
       )}
+
+      <div className="w-full space-y-3 mb-3">
+        <button
+          type="button"
+          onClick={handleGoogleConnect}
+          disabled={loading || googleLoading}
+          className="w-full py-2 px-4 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-100 text-sm font-semibold rounded shadow-sm flex items-center justify-center gap-2.5 transition-colors disabled:opacity-60"
+        >
+          <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.275c0-.85-.075-1.675-.215-2.475H12v4.69h6.45c-.28 1.5-1.125 2.775-2.395 3.625v3.01h3.875c2.265-2.085 3.56-5.16 3.56-8.85z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.955-1.075 7.94-2.91l-3.875-3.01c-1.075.72-2.45 1.15-4.065 1.15-3.125 0-5.77-2.11-6.715-4.945H1.28v3.105C3.255 21.31 7.31 24 12 24z" />
+            <path fill="#FBBC05" d="M5.285 14.285A7.22 7.22 0 0 1 4.91 12c0-.795.135-1.565.375-2.285V6.61H1.28A11.995 11.995 0 0 0 0 12c0 1.935.465 3.765 1.28 5.39l4.005-3.105z" />
+            <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.605 4.585 1.795l3.435-3.435C17.95 1.19 15.235 0 12 0 7.31 0 3.255 2.69 1.28 6.61l4.005 3.105C6.23 6.88 8.875 4.77 12 4.77z" />
+          </svg>
+          <span>{googleLoading ? 'Waiting for Google sign-in...' : 'Continue with Google'}</span>
+        </button>
+
+        {googleLoading && (
+          <button
+            type="button"
+            onClick={handleCancelGoogle}
+            className="text-[11px] text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 underline"
+          >
+            Cancel Google sign-in
+          </button>
+        )}
+
+        <div className="relative flex items-center py-0.5">
+          <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+          <span className="flex-shrink mx-2.5 text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            or
+          </span>
+          <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+        </div>
+      </div>
 
       <form onSubmit={handleConnect} autoComplete="on" className="w-full space-y-3">
         <label htmlFor="login-email" className="sr-only">Bahai.chat Email</label>
@@ -147,7 +207,7 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
         
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || googleLoading}
           className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow-sm disabled:opacity-50"
         >
           {loading ? 'Signing in...' : 'Log In'}
@@ -157,7 +217,7 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
       <div className="mt-6 text-xs text-slate-500 text-left dark:text-slate-400 w-full space-y-1.5">
         <p className="font-semibold text-slate-600 dark:text-slate-300">Need an account?</p>
         <p className="leading-relaxed">
-          Create a free account at{' '}
+          Use <span className="font-semibold text-slate-700 dark:text-slate-200">Continue with Google</span> above for instant setup, or create a free email account at{' '}
           <a
             href="https://bahai.chat/register"
             target="_blank"
@@ -165,8 +225,16 @@ export const AuthGate: React.FC<Props> = ({ onLogin, onCancel }) => {
             className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
           >
             bahai.chat/register
-          </a>{' '}
-          and verify your email address, then sign in above.
+          </a>
+          .{' '}
+          <a
+            href="https://bahai.chat/privacy"
+            target="_blank"
+            rel="noreferrer"
+            className="text-slate-400 hover:text-blue-600 hover:underline dark:hover:text-blue-400"
+          >
+            Privacy Policy
+          </a>
         </p>
       </div>
     </div>

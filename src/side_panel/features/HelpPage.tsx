@@ -105,11 +105,11 @@ export const HelpPage: React.FC = () => {
                 <a href="https://bahai.chat" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   Bahai.chat
                 </a>{' '}
-                account. Don’t have one yet? Create a free account at{' '}
+                account—either in one click via <b>Continue with Google</b> or with an email address and password created at{' '}
                 <a href="https://bahai.chat/register" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   bahai.chat/register
-                </a>{' '}
-                and verify your email address before logging in. Once signed in, you can switch between <b>My Data</b> and <b>Sample (Read-Only)</b> or toggle <b>Light / Dark</b> appearance anytime from Settings.
+                </a>
+                . Once signed in, you can switch between <b>My Data</b> and <b>Sample (Read-Only)</b> or toggle <b>Light / Dark</b> appearance anytime from Settings.
               </p>
             </div>
 
@@ -135,7 +135,7 @@ export const HelpPage: React.FC = () => {
               </ul>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                 See our full{' '}
-                <a href="https://digitalbahairesources.org/privacy-policy" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                <a href="https://bahai.chat/privacy" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   Privacy Policy
                 </a>{' '}
                 for more details.
