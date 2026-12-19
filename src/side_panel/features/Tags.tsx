@@ -60,6 +60,7 @@ export const Tags = () => {
   const [editingUnit, setEditingUnit] = useState<LogicalUnit | null>(null);
   const [editingTag, setEditingTag] = useState<DefinedTag | null>(null);
   const [selectedTags, setSelectedTags] = useState<Tag[]>([]); 
+  const [isLoadingUnitTags, setIsLoadingUnitTags] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [highlightedUnitId, setHighlightedUnitId] = useState<number | null>(null);
   const [revealUnitId, setRevealUnitId] = useState<number | null>(null);
@@ -189,6 +190,31 @@ export const Tags = () => {
   const handleUnitClick = (unit: LogicalUnit, fromTree = false) => {
         clearSelection();
         setEditingTag(null);
+        setActionError(null);
+
+        const loadUnitAuthorAndTags = (target: LogicalUnit) => {
+            const unitAuthor = target.author && target.author !== 'Undefined' ? target.author : 'Undefined';
+            setAuthor(unitAuthor);
+            setIsAutoDetected(unitAuthor !== 'Undefined');
+            setShowManualAuthorInput(false);
+
+            if (target.id) {
+                setIsLoadingUnitTags(true);
+                get(`/api/units/${target.id}/tags`)
+                    .then((tags: Tag[]) => {
+                        setSelectedTags(Array.isArray(tags) ? tags : []);
+                    })
+                    .catch(() => {
+                        setSelectedTags([]);
+                    })
+                    .finally(() => {
+                        setIsLoadingUnitTags(false);
+                    });
+            } else {
+                setSelectedTags([]);
+                setIsLoadingUnitTags(false);
+            }
+        };
         
         // CASE 1: Broken Unit -> Repair
         if (unit.broken_index && !isReadOnly) {
@@ -196,6 +222,7 @@ export const Tags = () => {
              setRepairSelection(null);
              setHighlightedUnitId(unit.id || null);
              setRevealUnitId(unit.id || null);
+             loadUnitAuthorAndTags(unit);
              return; 
         }
 
@@ -214,16 +241,7 @@ export const Tags = () => {
         setEditingUnit(unit);
         setHighlightedUnitId(unit.id || null);
         setRevealUnitId(unit.id || null);
-
-        setAuthor(unit.author || 'Undefined');
-        setIsAutoDetected(true); 
-        setShowManualAuthorInput(false);
-
-        if (unit.id) {
-            get(`/api/units/${unit.id}/tags`).then((tags: Tag[]) => {
-                setSelectedTags(tags); 
-            });
-        }
+        loadUnitAuthorAndTags(unit);
   };
 
   useEffect(() => { handleUnitClickRef.current = handleUnitClick; });
@@ -278,32 +296,25 @@ export const Tags = () => {
              return;
         }
 
-        // SCENARIO B: Repair / Re-Highlight
+        // SCENARIO B: Repair / Re-Highlight (In-place PUT preserves unit_id, unit_tags & unit_relationships)
         if (!repairSelection) {
             setActionError("No text selected for repair.");
             setIsSaving(false);
             return;
         }
 
-        const sourceCode = editingUnit.source_code || 'bw';
-        const sourcePageId = editingUnit.source_page_id || 0;
-        const unitTitle = editingUnit.title || "Restored Highlight";
+        const effectiveAuthor = (author && author !== 'Undefined')
+            ? author
+            : (editingUnit.author && editingUnit.author !== 'Undefined' ? editingUnit.author : undefined);
 
-        const payload = {
-            source_code: sourceCode,
-            source_page_id: sourcePageId,
-            title: unitTitle,
+        await put(`/api/units/${editingUnit.id}`, {
             start_char_index: repairSelection.start,
             end_char_index: repairSelection.end,
             text_content: repairSelection.text,
             connected_anchors: repairSelection.connected_anchors || [],
-            author: author,
-            unit_type: editingUnit.unit_type,
-            tags: selectedTags.map(t => t.id)
-        };
-
-        await del(`/api/units/${editingUnit.id}`);
-        await post('/api/contribute/unit', payload);
+            broken_index: 0,
+            ...(effectiveAuthor ? { author: effectiveAuthor } : {})
+        });
 
         triggerRefresh();
         setEditingUnit(null);
@@ -495,27 +506,25 @@ export const Tags = () => {
     }
   };
 
-  // Repair Logic
+  // Repair Logic (In-place PUT preserves unit_id, existing unit_tags & unit_relationships)
   const handleRepair = async () => {
     if (!editingUnit || !repairSelection) return;
     setIsSaving(true);
     setActionError(null);
     
     try {
-        const payload = {
-            source_code: editingUnit.source_code || 'bw',
-            source_page_id: editingUnit.source_page_id || 0,
-            title: editingUnit.title || "Repaired Highlight",
+        const effectiveAuthor = (author && author !== 'Undefined')
+            ? author
+            : (editingUnit.author && editingUnit.author !== 'Undefined' ? editingUnit.author : undefined);
+
+        await put(`/api/units/${editingUnit.id}`, {
             text_content: repairSelection.text,
             start_char_index: repairSelection.start,
             end_char_index: repairSelection.end,
             connected_anchors: repairSelection.connected_anchors || [],
-            author: author,
-            unit_type: editingUnit.unit_type,
-            tags: selectedTags.map(t => t.id)
-        };
-        await del(`/api/units/${editingUnit.id}`);
-        await post('/api/contribute/unit', payload);
+            broken_index: 0,
+            ...(effectiveAuthor ? { author: effectiveAuthor } : {})
+        });
         
         triggerRefresh();
         setEditingUnit(null);
@@ -540,6 +549,7 @@ export const Tags = () => {
     setIsAutoDetected(false);
     setShowManualAuthorInput(false);
     setIsDeleteMode(false);
+    setIsLoadingUnitTags(false);
     setActionError(null);
   };
 
@@ -779,7 +789,7 @@ export const Tags = () => {
                             isRepairView ? handleRepair : 
                             (editingTag ? handleModifyTag : (editingUnit ? handleUpdate : handleCreate))
                         }
-                        disabled={isSaving || (isRepairView && !repairSelection)} 
+                        disabled={isSaving || (!isRepairView && !editingTag && !!editingUnit && isLoadingUnitTags) || (isRepairView && !repairSelection)} 
                         className={`p-1 rounded disabled:opacity-50 ${isRepairView ? 'text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20' : 'text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20'}`}
                         title={isRepairView ? "Confirm Repair" : "Save"}
                     >

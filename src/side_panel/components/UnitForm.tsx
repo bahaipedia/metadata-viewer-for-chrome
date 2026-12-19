@@ -61,34 +61,17 @@ export const UnitForm: React.FC<Props> = ({
     try {
       if (isViewMode) {
         
-        // SCENARIO 1: REPAIR (Create New + Delete Old)
-        // We MUST create a new record to trigger the RAG indexer
+        // SCENARIO 1: REPAIR (In-place PUT preserves unit_id, tags & linked relationships)
         if (isRepairing && selection && offsets) {
-            
-            // 1. Build Payload for NEW unit (inheriting root props from old unit)
-            // Note: We use existingUnit.source_code/id because 'context' might be null in ViewMode
-            const repairPayload = {
-                source_code: (existingUnit as any).source_code,
-                source_page_id: (existingUnit as any).source_page_id,
-                title: (existingUnit as any).title || "Restored Unit", // Fallback title
-                
-                // New Position Data
+            await put(`/api/units/${existingUnit.id}`, {
                 text_content: selection,
                 start_char_index: offsets.start,
                 end_char_index: offsets.end,
                 connected_anchors: connected_anchors || [],
-                
-                // Form Data
                 author: formData.author,
                 unit_type: formData.unit_type,
-
-                // Carry over tags from the old unit if you have them in the object
-                // tags: (existingUnit as any).tags || [] 
-            };
-
-            // 2. Execute Swap
-            await post('/api/contribute/unit', repairPayload);
-            await del(`/api/units/${existingUnit.id}`);
+                broken_index: 0
+            });
         } 
         // SCENARIO 2: METADATA UPDATE ONLY (PUT)
         // Text didn't change, so we can just update the row. RAG doesn't need to re-index text.
