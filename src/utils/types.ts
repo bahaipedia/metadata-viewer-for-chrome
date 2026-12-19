@@ -48,4 +48,4 @@ export interface DefinedTag {
 
 export type StagedItem = 
   | { type: 'existing', unit: LogicalUnit }
-  | { type: 'new', text: string, offsets: { start: number, end: number }, context: PageMetadata };
+  | { type: 'new', text: string, offsets: { start: number, end: number }, context: PageMetadata, connected_anchors?: (number | string)[] };

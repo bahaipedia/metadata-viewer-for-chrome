@@ -5,7 +5,7 @@ interface SelectionState {
   text: string;
   offsets: { start: number; end: number };
   context: PageMetadata;
-  connected_anchors?: number[];
+  connected_anchors?: (number | string)[];
 }
 
 interface SelectionContextType {

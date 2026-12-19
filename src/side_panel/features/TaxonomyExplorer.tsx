@@ -288,7 +288,7 @@ export const TaxonomyExplorer: React.FC<Props> = ({
                     <p className="italic">No tags yet.</p>
                     {!readOnly && (
                         <p className="text-[11px] not-italic leading-relaxed">
-                            Type a topic name above to create a folder, or highlight text on Bahai.works or Bahai.org/library to tag passages.
+                            Type a topic name above to create a folder, or highlight text on Bahai.works, Bahai.org/library, or Reference.bahai.org to tag passages.
                         </p>
                     )}
                 </div>

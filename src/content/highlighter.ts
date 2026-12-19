@@ -14,6 +14,8 @@ const fetchedIds = new Set<string>();
 let currentBrokenUnits: LogicalUnit[] = [];
 let isDarkTheme: boolean = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 
+const isDynamicBrlSite = () => CURRENT_SITE.code === 'lib' && !CURRENT_SITE.isReferenceBahaiOrg;
+
 // Constants for Healer
 const ANCHOR_RETRY_SIZES = [50, 20];
 const SEARCH_RADIUS = 2000;
@@ -67,12 +69,12 @@ export const initHighlighter = async () => {
             ];
             hasLoadedUnits = true;
             // Re-run healer only on new units if needed, or just render
-            if (CURRENT_SITE.code !== 'lib') verifyAndHealUnits(); 
+            if (!isDynamicBrlSite()) verifyAndHealUnits(); 
             renderHighlights(); 
             chrome.runtime.sendMessage({ type: 'PAGE_UNITS_UPDATED' }).catch(() => {});
         }
         if (request.type === 'TRIGGER_DATA_RELOAD') {
-            if (CURRENT_SITE.code === 'lib') {
+            if (isDynamicBrlSite()) {
                 scanAndFetchLibIds(true);
             } else {
                 fetchAndRenderPage();
@@ -104,7 +106,7 @@ export const initHighlighter = async () => {
                 fetchedIds.clear();
                 renderBrokenLinksFooter([]);
                 renderHighlights();
-                if (CURRENT_SITE.code === 'lib') {
+                if (isDynamicBrlSite()) {
                     scanAndFetchLibIds(true);
                 } else {
                     fetchAndRenderPage();
@@ -114,7 +116,7 @@ export const initHighlighter = async () => {
     });
 
     // 3. Initial Load Strategy
-    if (CURRENT_SITE.code === 'lib') {
+    if (isDynamicBrlSite()) {
         // [NEW] Lib Strategy: Scan DOM + Observer
         scanAndFetchLibIds();
         setupLibObserver();
@@ -228,12 +230,12 @@ const scanAndFetchLibIds = async (forceRefresh = false) => {
 
 // Helper: Extract ONLY visible text
 const getContentText = (): string => {
-    // 1. Try MediaWiki container
-    let container = document.querySelector('#mw-content-text');
+    // 1. Try configured page container (#mw-content-text or #workselection)
+    let container = document.querySelector(CURRENT_SITE.contentSelector);
     
     // 2. Try Bahai.org Library container
     // Hierarchy: body -> .reader-canvas -> .library-document -> .library-document-content
-    if (!container && CURRENT_SITE.code === 'lib') {
+    if (!container && isDynamicBrlSite()) {
         container = document.querySelector('.library-document-content') || 
                     document.querySelector('[data-unit="section"]') || 
                     document.body;
@@ -263,7 +265,7 @@ const normalize = (str: string) => {
 const verifyAndHealUnits = async () => {
 
     // SKIP Healer for Bahai.org ('lib').
-    if (CURRENT_SITE.code === 'lib') {
+    if (isDynamicBrlSite()) {
         console.log("[Healer] Skipped for 'lib' source (Relational Offsets).");
         return;
     }
@@ -715,7 +717,7 @@ const attemptScroll = (attempts = 10) => {
 // Main Highlight Loop
 const highlightUnit = (unit: LogicalUnit) => {
     try {
-        if (CURRENT_SITE.code === 'lib') {
+        if (isDynamicBrlSite()) {
             highlightLibUnit(unit);
         } else {
             // Existing MediaWiki Logic

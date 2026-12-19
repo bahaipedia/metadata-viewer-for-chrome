@@ -24,8 +24,98 @@ function getPathHash(path: string): number {
     return Math.abs(hash); // Ensure positive ID
 }
 
+export function getReferenceBahaiCanonicalPath(): string {
+    const pathname = window.location.pathname;
+    if (/^\/(en|fa|ar)\/t\/[^/]+\/[^/]+\/[^/]+\.html$/i.test(pathname)) {
+        return pathname;
+    }
+
+    // Fallback when reached via /reference?work=ldg1&language=en&pagenum=7 without URL rewrite
+    const printLink = document.querySelector('#workselectionprintable a[href*="-printable.html"]') as HTMLAnchorElement | null;
+    const breadCat = document.querySelector('.breadcrumb a[href*="/t/"]') as HTMLAnchorElement | null;
+    const workInput = document.querySelector('#referenceForm input[name="work"]') as HTMLInputElement | null;
+
+    if (printLink && breadCat) {
+        const rawPrintHref = (printLink.getAttribute('href') || '').split('#')[0].split('?')[0].trim();
+        const pageFn = rawPrintHref.replace(/-printable\.html$/i, '.html');
+        const catPath = (breadCat.getAttribute('href') || '').replace(/\/+$/, '');
+        const rawWork = (workInput?.value || pageFn.split('-')[0] || '').trim().toUpperCase();
+        if (catPath && rawWork && pageFn.endsWith('.html')) {
+            return `${catPath}/${rawWork}/${pageFn}`;
+        }
+    }
+
+    return pathname;
+}
+
+function matchCanonicalFiveAuthor(rawText: string): string | null {
+    const t = rawText.replace(/[\u2018\u2019`']/g, '’');
+    if (/\bB[aá]b\b/i.test(t)) return "The Báb";
+    if (/Bah[aá]’u’ll[aá]h/i.test(t)) return "Bahá’u’lláh";
+    if (/Abdu’l-Bah[aá]/i.test(t)) return "‘Abdu’l-Bahá";
+    if (/Shoghi\s+Effendi/i.test(t)) return "Shoghi Effendi";
+    if (/Universal\s+House\s+of\s+Justice/i.test(t)) return "Universal House of Justice";
+    return null;
+}
+
+function getReferenceBahaiAuthor(canonicalPath: string): string {
+    const workInfoEl = document.querySelector('#workinfo h3.workinfovalue, #workinfo .workinfovalue');
+    if (workInfoEl) {
+        const infoText = (workInfoEl.textContent || '').replace(/\s+/g, ' ').trim();
+        if (infoText) {
+            // Keep multi-author compilations and non-canonical authors unlocked so user can choose
+            if (/^(Various|Compilations?|World\s+Centre|Bah[aá][’']?[ií]\s+World\s+Centre)$/i.test(infoText)) {
+                return "Undefined";
+            }
+            const matched = matchCanonicalFiveAuthor(infoText);
+            return matched || "Undefined";
+        }
+    }
+
+    const catMatch = canonicalPath.match(/^\/(?:en|fa|ar)\/t\/([^/]+)\//i);
+    const cat = catMatch ? catMatch[1].toLowerCase() : '';
+    if (cat === 'tb') return "The Báb";
+    if (cat === 'b') return "Bahá’u’lláh";
+    if (cat === 'ab') return "‘Abdu’l-Bahá";
+    if (cat === 'se') return "Shoghi Effendi";
+    if (cat === 'uhj') return "Universal House of Justice";
+    return "Undefined";
+}
+
+function getReferenceBahaiTitle(): string {
+    const h1El = document.querySelector('h1.pageTitle, #work h1');
+    let bookTitle = (h1El?.textContent || '').replace(/\s+/g, ' ').trim();
+
+    if (!bookTitle) {
+        bookTitle = document.title
+            .replace(/^Bah[aá]['’][ií]\s+Reference\s+Library\s*-\s*/i, '')
+            .replace(/<\/?u>/gi, '')
+            .split(/,\s*Pages?\s+/i)[0]
+            .trim();
+    }
+
+    // Shorten verbose full-subtitle compilation headings to match canonical work titles
+    if (/^Bah[ií]yyih\s+Kh[aá]num\b/i.test(bookTitle)) {
+        bookTitle = "Bahíyyih Khánum";
+    } else if (/^Bah[aá]['’][ií]\s+World\s+Faith\b/i.test(bookTitle)) {
+        bookTitle = "Bahá’í World Faith";
+    } else if (/^Arohanui:/i.test(bookTitle)) {
+        bookTitle = "Arohanui: Letters to New Zealand";
+    }
+
+    const pagesEl = document.getElementById('workselectionpages');
+    const pageRange = (pagesEl?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (bookTitle && pageRange) {
+        return `${bookTitle}/${pageRange}`;
+    }
+    return bookTitle || "Bahá’í Reference Library";
+}
+
 function getPageAuthor(): string {
     // 1. Bahai.org Specific Extraction
+    if (CURRENT_SITE.isReferenceBahaiOrg) {
+        return getReferenceBahaiAuthor(getReferenceBahaiCanonicalPath());
+    }
     if (CURRENT_SITE.code === 'lib') {
         const path = window.location.pathname;
         return getCanonicalAuthor(path);
@@ -74,6 +164,9 @@ export const getPageMetadata = (): PageMetadata => {
         const revVarMatch = html.match(/wgCurRevisionId\s*=\s*(\d+)/);
         if (revJsonMatch) revId = parseInt(revJsonMatch[1]);
         else if (revVarMatch) revId = parseInt(revVarMatch[1]);
+    } else if (CURRENT_SITE.isReferenceBahaiOrg) {
+        const canonicalPath = getReferenceBahaiCanonicalPath();
+        pageId = getPathHash(canonicalPath);
     } else {
         // [UPDATE] For Bahai.org ('lib'), we now ALWAYS use the Path Hash as the ID.
         // We do NOT use the anchor hash here, because that is now stored in connected_anchors.
@@ -82,13 +175,16 @@ export const getPageMetadata = (): PageMetadata => {
     }
 
     const titleParts = document.title.split(/ - | \| /);
+    const cleanTitle = CURRENT_SITE.isReferenceBahaiOrg
+        ? getReferenceBahaiTitle()
+        : titleParts[0].trim();
 
     return {
         source_code: sourceCode,
         source_page_id: pageId,
         latest_rev_id: revId,
         url: window.location.href,
-        title: titleParts[0].trim(),
+        title: cleanTitle,
         author: getPageAuthor()
     };
 };

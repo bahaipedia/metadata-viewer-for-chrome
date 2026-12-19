@@ -12,7 +12,7 @@ interface Props {
   // Create Mode / Repair Data
   selection?: string;
   offsets?: { start: number; end: number };
-  connected_anchors?: number[]; 
+  connected_anchors?: (number | string)[]; 
 
   // View Mode
   existingUnit?: LogicalUnit & { can_delete?: boolean }; 
@@ -38,6 +38,7 @@ export const UnitForm: React.FC<Props> = ({
   const { post, put, del } = useApi();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Mode Detection
   const isViewMode = !!existingUnit;
@@ -55,6 +56,7 @@ export const UnitForm: React.FC<Props> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setFormError(null);
 
     try {
       if (isViewMode) {
@@ -87,8 +89,6 @@ export const UnitForm: React.FC<Props> = ({
             // 2. Execute Swap
             await post('/api/contribute/unit', repairPayload);
             await del(`/api/units/${existingUnit.id}`);
-            
-            alert("Unit re-aligned and saved! (New ID created)");
         } 
         // SCENARIO 2: METADATA UPDATE ONLY (PUT)
         // Text didn't change, so we can just update the row. RAG doesn't need to re-index text.
@@ -97,7 +97,6 @@ export const UnitForm: React.FC<Props> = ({
                 author: formData.author,
                 unit_type: formData.unit_type
             });
-            alert("Unit metadata updated!");
         }
 
       } else {
@@ -119,7 +118,6 @@ export const UnitForm: React.FC<Props> = ({
         };
 
         await post('/api/contribute/unit', createPayload);
-        alert("Unit Created!");
       }
 
       if (onSuccess) onSuccess();
@@ -127,13 +125,14 @@ export const UnitForm: React.FC<Props> = ({
 
     } catch (err: any) {
       console.error(err);
-      alert(err.message || "Failed to save unit.");
+      setFormError(err.message || "Failed to save unit.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleCancel = () => {
+    setFormError(null);
     if (deleteConfirmOpen) {
       setDeleteConfirmOpen(false);
     } else {
@@ -143,22 +142,28 @@ export const UnitForm: React.FC<Props> = ({
 
   const handleDelete = async () => {
       if (!deleteConfirmOpen) {
+          setFormError(null);
           setDeleteConfirmOpen(true);
           return;
       }
+      setFormError(null);
       try {
           await del(`/api/units/${existingUnit!.id}`);
-          alert("Unit deleted.");
           if (onSuccess) onSuccess();
           onCancel();
-      } catch (err) {
+      } catch (err: any) {
           console.error(err);
-          alert("Failed to delete.");
+          setFormError(err?.message || "Failed to delete.");
       }
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {formError && (
+        <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded border border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+          {formError}
+        </div>
+      )}
       
       {/* 1. TEXT DISPLAY */}
       <div className={`p-3 rounded border shadow-sm ${

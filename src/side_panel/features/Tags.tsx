@@ -77,8 +77,9 @@ export const Tags = () => {
   const dropdownListRef = useRef<HTMLUListElement>(null);
 
   // Repair State
-  const [repairSelection, setRepairSelection] = useState<{text: string, start: number, end: number, connected_anchors?: number[]} | null>(null);
+  const [repairSelection, setRepairSelection] = useState<{text: string, start: number, end: number, connected_anchors?: (number | string)[]} | null>(null);
   const [forceRepairMode, setForceRepairMode] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Author Logic
   const [author, setAuthor] = useState('Undefined');
@@ -231,11 +232,12 @@ export const Tags = () => {
     if (!currentSelection) return;
     
     if (author === 'Undefined') {
-        alert("Please select an author.");
+        setActionError("Please select an author.");
         return;
     }
 
     setIsSaving(true);
+    setActionError(null);
     try {
       await post('/api/contribute/unit', {
         source_code: currentSelection.context.source_code,
@@ -251,9 +253,9 @@ export const Tags = () => {
       });
       triggerRefresh();
       clearSelection();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      alert("Failed to save.");
+      setActionError(e?.message || "Failed to save.");
     } finally {
       setIsSaving(false);
     }
@@ -262,6 +264,7 @@ export const Tags = () => {
   const handleUpdate = async () => {
     if (!editingUnit) return;
     setIsSaving(true);
+    setActionError(null);
 
     try {
         // SCENARIO A: Simple Tag Update
@@ -277,7 +280,7 @@ export const Tags = () => {
 
         // SCENARIO B: Repair / Re-Highlight
         if (!repairSelection) {
-            alert("No text selected for repair.");
+            setActionError("No text selected for repair.");
             setIsSaving(false);
             return;
         }
@@ -306,11 +309,10 @@ export const Tags = () => {
         setEditingUnit(null);
         setRepairSelection(null);
         setForceRepairMode(false);
-        alert("Highlight repaired and saved.");
 
-    } catch (e) {
+    } catch (e: any) {
         console.error(e);
-        alert("Update failed.");
+        setActionError(e?.message || "Update failed.");
     } finally {
         setIsSaving(false);
     }
@@ -318,6 +320,7 @@ export const Tags = () => {
 
   const handleDelete = () => {
     if (editingUnit) {
+        setActionError(null);
         setIsDeleteMode(true);
     }
   };
@@ -325,13 +328,14 @@ export const Tags = () => {
   // Actual execution for Highlight Deletion
   const confirmHighlightDelete = async () => {
     if (!editingUnit) return;
+    setActionError(null);
     try {
         await del(`/api/units/${editingUnit.id}`);
         triggerRefresh();
         setEditingUnit(null);
         setIsDeleteMode(false);
-    } catch (e) {
-        alert("Could not delete.");
+    } catch (e: any) {
+        setActionError(e?.message || "Could not delete.");
     }
   };
 
@@ -394,12 +398,13 @@ export const Tags = () => {
   const handleQuickCreate = async (label: string) => {
     if (!label.trim()) return;
     setIsSaving(true);
+    setActionError(null);
     try {
         await post('/api/tags', { label: label, is_official: 0 });
         setFilterText(''); 
         triggerRefresh();
-    } catch (e) {
-        alert("Failed to create tag.");
+    } catch (e: any) {
+        setActionError(e?.message || "Failed to create tag.");
     } finally {
         setIsSaving(false);
     }
@@ -420,6 +425,7 @@ export const Tags = () => {
   const handleModifyTag = async () => {
       if (!editingTag || !editingTag.label.trim()) return;
       setIsSaving(true);
+      setActionError(null);
       try {
           await put(`/api/tags/${editingTag.id}`, { label: editingTag.label });
           if (selectedParent) {
@@ -432,7 +438,7 @@ export const Tags = () => {
           setParentSearchQuery('');
           setRefreshKey(prev => prev + 1);
       } catch (e: any) {
-          alert(e.message || "Failed to modify tag");
+          setActionError(e.message || "Failed to modify tag");
       } finally {
           setIsSaving(false);
       }
@@ -449,13 +455,14 @@ export const Tags = () => {
         return;
     }
     setIsSaving(true);
+    setActionError(null);
     try {
         await put('/api/tags/hierarchy', { updates: treeChanges });
         setTreeChanges([]); 
         setIsEditMode(false);
         setRefreshKey(prev => prev + 1); 
-    } catch (e) {
-        alert("Failed to save hierarchy changes.");
+    } catch (e: any) {
+        setActionError(e?.message || "Failed to save hierarchy changes.");
     } finally {
         setIsSaving(false);
     }
@@ -466,6 +473,7 @@ export const Tags = () => {
     if (!editingTag) return;
 
     setIsSaving(true);
+    setActionError(null);
     try {
         // Always pass true to preserve highlights
         await del(`/api/tags/${editingTag.id}`, { move_units_to_uncategorized: true });
@@ -473,7 +481,7 @@ export const Tags = () => {
         setEditingTag(null);
         setIsDeleteMode(false);
     } catch (e: any) {
-        alert(e.message || "Could not delete tag");
+        setActionError(e.message || "Could not delete tag");
     } finally {
         setIsSaving(false);
     }
@@ -491,6 +499,7 @@ export const Tags = () => {
   const handleRepair = async () => {
     if (!editingUnit || !repairSelection) return;
     setIsSaving(true);
+    setActionError(null);
     
     try {
         const payload = {
@@ -512,9 +521,9 @@ export const Tags = () => {
         setEditingUnit(null);
         setRepairSelection(null);
         setForceRepairMode(false);
-    } catch (e) {
+    } catch (e: any) {
         console.error(e);
-        alert("Failed to update highlight.");
+        setActionError(e?.message || "Failed to update highlight.");
     } finally {
         setIsSaving(false);
     }
@@ -531,6 +540,7 @@ export const Tags = () => {
     setIsAutoDetected(false);
     setShowManualAuthorInput(false);
     setIsDeleteMode(false);
+    setActionError(null);
   };
 
   const isUnitReadOnly = isReadOnly || Boolean(editingUnit && (editingUnit as any).can_delete === false);
@@ -692,6 +702,12 @@ export const Tags = () => {
 
       {/* Tree */}
       <div className="flex-1 overflow-y-auto p-2">
+        {actionError && !isEditorVisible && (
+          <div className="mx-2 mt-1 mb-2 p-2.5 bg-red-50 text-red-700 text-xs rounded border border-red-200 flex items-center justify-between dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+            <span>{actionError}</span>
+            <button type="button" onClick={() => setActionError(null)} className="ml-2 font-bold">&times;</button>
+          </div>
+        )}
         {!isAuthenticated && !welcomeDismissed && (
           <div className="mx-2 mt-1 mb-2.5 p-3 rounded-lg bg-blue-50/80 border border-blue-200/80 text-xs text-slate-700 relative dark:bg-blue-950/30 dark:border-blue-800/60 dark:text-slate-300">
             <button
@@ -809,6 +825,11 @@ export const Tags = () => {
            </div>
 
            <div className="p-4 overflow-y-auto">
+              {actionError && (
+                <div className="mb-3 p-2.5 bg-red-50 text-red-700 text-xs rounded border border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+                  {actionError}
+                </div>
+              )}
               
               {/* 1. DELETE MODE UI */}
               {isDeleteMode ? (

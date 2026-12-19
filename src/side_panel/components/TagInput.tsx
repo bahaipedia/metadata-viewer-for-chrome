@@ -18,6 +18,7 @@ export const TagInput: React.FC<Props> = ({ tags, onChange, disabled }) => {
   const { get, post } = useApi();
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<Tag[]>([]);
+  const [tagError, setTagError] = useState<string | null>(null);
   
   // Ref and State for positioning the portal
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,12 +57,13 @@ export const TagInput: React.FC<Props> = ({ tags, onChange, disabled }) => {
   // 2. Create New Tag
   const createTag = async (label: string) => {
     if (disabled) return;
+    setTagError(null);
     try {
       const newTag = await post('/api/tags', { label, is_official: 0 });
       handleSelect(newTag);
-    } catch (e) {
+    } catch (e: any) {
       console.error("Failed to create tag", e);
-      alert("Could not create tag.");
+      setTagError(e?.message || "Could not create tag.");
     }
   };
 
@@ -129,6 +131,11 @@ export const TagInput: React.FC<Props> = ({ tags, onChange, disabled }) => {
       <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide dark:text-slate-400">
         Tags / Topics
       </label>
+      {tagError && (
+        <div className="mb-2 p-2 bg-red-50 text-red-700 text-xs rounded border border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+          {tagError}
+        </div>
+      )}
       
       {/* Selected Tags Area */}
       <div className="flex flex-wrap gap-2 mb-2">

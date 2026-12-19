@@ -10,7 +10,7 @@ import { LogicalUnit, PageMetadata } from '@/utils/types';
 
 type StagedAnswer = 
   | { type: 'existing', unit: LogicalUnit }
-  | { type: 'new', text: string, offsets: { start: number, end: number }, context: PageMetadata, connected_anchors?: number[] };
+  | { type: 'new', text: string, offsets: { start: number, end: number }, context: PageMetadata, connected_anchors?: (number | string)[] };
 
 export const QAManager = () => {
   const { currentSelection, selectedUnit, clearSelection, refreshTrigger } = useSelection();
@@ -24,6 +24,7 @@ export const QAManager = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isAutoDetected, setIsAutoDetected] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [pageQAs, setPageQAs] = useState<any[]>([]);
   const [allQAs, setAllQAs] = useState<any[]>([]);
@@ -146,19 +147,36 @@ export const QAManager = () => {
 
   // --- 2. Helpers ---
   // Extracts "Some Answered Questions" from "https://bahai.works/Some_Answered_Questions/17"
-  const deriveBookTitle = async (): Promise<string> => {
+  // and handles Bahai.org / reference.bahai.org via scraped work title
+  const deriveBookTitle = async (scrapedTitle?: string): Promise<string> => {
+    const cleanScrapedRoot = scrapedTitle && scrapedTitle !== 'Unknown Title'
+      ? scrapedTitle.split('/')[0].trim()
+      : '';
+
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs[0];
-    if (!tab || !tab.url) return "Unknown Source";
+    if (!tab || !tab.url) return cleanScrapedRoot || "Unknown Source";
 
     try {
         const urlObj = new URL(tab.url);
+
+        if (urlObj.hostname.includes('bahai.org')) {
+            if (cleanScrapedRoot) return cleanScrapedRoot;
+            if (tab.title) {
+                const rawTitle = tab.title
+                    .replace(/^Bah[aá]['’][ií]\s+Reference\s+Library\s*-\s*/i, '')
+                    .split(/ - | \| /)[0]
+                    .split(/,\s*Pages?\s+/i)[0]
+                    .trim();
+                if (rawTitle) return rawTitle.split('/')[0].trim();
+            }
+        }
         
         // Strategy A: URL Parsing (Preferred)
         // MediaWiki structure: /Main_Book_Title/Sub_Page_Title...
         const pathSegments = urlObj.pathname.split('/').filter(p => p);
         
-        if (pathSegments.length > 0) {
+        if (pathSegments.length > 0 && !urlObj.hostname.includes('bahai.org')) {
             // "Book_Title" or "Some_Answered_Questions"
             let bookSegment = pathSegments[0];
             
@@ -183,10 +201,11 @@ export const QAManager = () => {
     } catch (e) {
         console.warn("Error parsing book title:", e);
     }
-    return "Unknown Book";
+    return cleanScrapedRoot || "Unknown Book";
   };
 
   const handleSetAnswer = () => {
+    setFormError(null);
     if (selectedUnit) {
       setAnswer({ type: 'existing', unit: selectedUnit });
       clearSelection();
@@ -197,11 +216,13 @@ export const QAManager = () => {
   };
 
   const handleSetQuestionFromText = () => {
+    setFormError(null);
     if (currentSelection) setQuestionText(currentSelection.text);
     else if (selectedUnit) setQuestionText(selectedUnit.text_content);
   };
 
   const handleCancel = () => {
+    setFormError(null);
     if (deleteConfirmOpen) {
         setDeleteConfirmOpen(false);
     } else {
@@ -215,6 +236,7 @@ export const QAManager = () => {
   const handleDelete = async () => {
     // Step 1: Open Confirmation
     if (!deleteConfirmOpen) {
+        setFormError(null);
         setDeleteConfirmOpen(true);
         return;
     }
@@ -223,6 +245,7 @@ export const QAManager = () => {
     if (answer?.type !== 'existing') return;
     
     setIsSubmitting(true);
+    setFormError(null);
     try {
         await del(`/api/units/${answer.unit.id}`);
         setQuestionText('');
@@ -232,7 +255,7 @@ export const QAManager = () => {
         setListRefreshKey(prev => prev + 1);
         chrome.tabs.reload();
     } catch (e: any) {
-        alert("Delete failed: " + e.message);
+        setFormError("Delete failed: " + (e.message || "Unknown error"));
     } finally {
         setIsSubmitting(false);
     }
@@ -241,14 +264,13 @@ export const QAManager = () => {
   const handleSubmit = async () => {
     if (!questionText || !answer) return;
     setIsSubmitting(true);
+    setFormError(null);
 
     try {
-      const bookTitle = await deriveBookTitle();
-
       // 1. Fetch Clean Metadata from Scraper (Single Source of Truth)
       // We reuse the message Label.tsx uses to get data processed by scraper.ts
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      let cleanTitle = "Unknown Title";
+      let cleanTitle = answer.type === 'new' ? (answer.context.title || "Unknown Title") : (answer.unit.title || "Unknown Title");
 
       if (tabs[0]?.id) {
          try {
@@ -261,6 +283,8 @@ export const QAManager = () => {
            console.warn("Could not retrieve metadata from content script", err);
          }
       }
+
+      const bookTitle = await deriveBookTitle(cleanTitle);
 
       if (answer.type === 'existing') {
         await del(`/api/units/${answer.unit.id}`);
@@ -296,14 +320,13 @@ export const QAManager = () => {
         source_book: bookTitle 
       });
 
-      alert(answer.type === 'existing' ? "Q&A Updated!" : "Q&A Created!");
       handleCancel();
       setListRefreshKey(prev => prev + 1);
       chrome.tabs.reload(); 
 
     } catch (e: any) {
       console.error(e);
-      alert("Error saving: " + (e.message || "Unknown error"));
+      setFormError("Error saving: " + (e.message || "Unknown error"));
     } finally {
       setIsSubmitting(false);
     }
@@ -482,6 +505,12 @@ export const QAManager = () => {
           {isViewReadOnly ? "Q&A Details" : (isEditMode ? "Edit Q&A Pair" : "Q&A Builder")}
         </h2>
       </div>
+
+      {formError && (
+        <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded border border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+          {formError}
+        </div>
+      )}
 
       {/* QUESTION INPUT */}
       <div className="space-y-2">

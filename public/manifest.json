@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bahá’í Text Annotation Tool",
-  "version": "2.7.3",
+  "version": "2.8.0",
   "description": "A research tool for annotating and cross-referencing Bahá’í literature across official and community run websites.",
   "permissions": [
     "storage",
@@ -10,6 +10,7 @@
   "host_permissions": [
     "https://*.bahai.works/*",
     "https://*.bahai.org/library/*",
+    "https://reference.bahai.org/*",
     "https://digitalbahairesources.org/*"
   ],
   "background": {
@@ -19,7 +20,8 @@
     {
       "matches": [
         "https://*.bahai.works/*",
-        "https://*.bahai.org/library/*"
+        "https://*.bahai.org/library/*",
+        "https://reference.bahai.org/*"
       ],
       "js": ["src/content/content.js"],
       "css": ["assets/index.css"],

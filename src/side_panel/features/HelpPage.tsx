@@ -85,7 +85,10 @@ export const HelpPage: React.FC = () => {
                 <a href="https://www.bahai.org/library/" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   Bahá’í Reference Library
                 </a>{' '}
-                (<code>bahai.org/library</code>) and{' '}
+                (<code>bahai.org/library</code> &amp;{' '}
+                <a href="https://reference.bahai.org/en/t/" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                  <code>reference.bahai.org</code>
+                </a>) and{' '}
                 <a href="https://bahai.works" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   Bahai.works
                 </a>{' '}
@@ -154,8 +157,12 @@ export const HelpPage: React.FC = () => {
                 Use the <b>Tags</b> tab to highlight meaningful passages on{' '}
                 <a href="https://www.bahai.org/library/" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   bahai.org/library
-                </a>{' '}
-                or{' '}
+                </a>
+                ,{' '}
+                <a href="https://reference.bahai.org/en/t/" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                  reference.bahai.org
+                </a>
+                , or{' '}
                 <a href="https://bahai.works" target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                   bahai.works
                 </a>{' '}

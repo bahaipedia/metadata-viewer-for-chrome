@@ -105,9 +105,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             navId = connected_anchors[0];
         }
 
-        // Handle Bahai.org Library
+        // Handle Bahai.org Library & Legacy reference.bahai.org
         if (source_code === 'lib') {
-            targetUrl = `https://www.bahai.org/r/${navId}`;
+            const navStr = String(navId || '').trim();
+            if (navStr.includes('.html') || navStr.includes('/')) {
+                const cleanRef = navStr.replace(/^\/+/, '');
+                if (cleanRef.startsWith('http://') || cleanRef.startsWith('https://')) {
+                    targetUrl = cleanRef;
+                } else if (/^(en|fa|ar)\/t\//i.test(cleanRef)) {
+                    targetUrl = `https://reference.bahai.org/${cleanRef}`;
+                } else {
+                    targetUrl = `https://reference.bahai.org/en/t/${cleanRef}`;
+                }
+            } else {
+                targetUrl = `https://www.bahai.org/r/${navStr}`;
+            }
         } else {
             // 1. Resolve Base URL (Adjust domains if necessary)
             let baseUrl = 'https://bahai.works'; 
@@ -148,7 +160,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
                     // [UPDATE] Check 4: Bahai.org Shortlink Logic (Using navId)
                     let libraryMatch = false;
-                    if (source_code === 'lib') {
+                    if (source_code === 'lib' && targetUrlObj.hostname !== 'reference.bahai.org') {
                           libraryMatch = currentUrlObj.href.includes(String(navId)) || 
                                          currentUrlObj.hash.includes(String(navId));
                     }
@@ -258,7 +270,7 @@ async function fetchPageData(sourceCode: string, sourcePageId: number) {
 }
 
 // Function to Fetch Multiple IDs at once
-async function fetchBatchData(sourceCode: string, pageIds: number[]) {
+async function fetchBatchData(sourceCode: string, pageIds: (number | string)[]) {
     try {
         const storage = await chrome.storage.local.get(['api_token', 'showcase_mode']);
         const token = storage.api_token;

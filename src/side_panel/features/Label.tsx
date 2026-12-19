@@ -30,7 +30,7 @@ export const Label = () => {
       source_code: string,
       source_page_id: number,
       title?: string,
-      connected_anchors?: number[]
+      connected_anchors?: (number | string)[]
   }[]>([]);
 
   useEffect(() => {

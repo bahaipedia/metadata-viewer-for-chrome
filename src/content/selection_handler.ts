@@ -1,4 +1,4 @@
-import { getPageMetadata } from './scraper';
+import { getPageMetadata, getReferenceBahaiCanonicalPath } from './scraper';
 import { calculateOffsets } from '@/utils/offset_calculator';
 import { CURRENT_SITE } from '@/utils/site_config';
 
@@ -33,7 +33,7 @@ const handleSelection = () => {
         // ---------------------------------------------------------
         // STRATEGY: BAHAI.ORG (Anchor-Relative + Multi-Block)
         // ---------------------------------------------------------
-        if (CURRENT_SITE.code === 'lib') {
+        if (CURRENT_SITE.code === 'lib' && !CURRENT_SITE.isReferenceBahaiOrg) {
 
             // 1. Find START Anchor (String ID)
             const startAnchorData = findUpstreamAnchor(range.startContainer);
@@ -95,6 +95,15 @@ const handleSelection = () => {
             
             console.log(`Selection: ${startAnchorData.id} -> ${endAnchorData?.id}`, payload);
 
+        } else if (CURRENT_SITE.isReferenceBahaiOrg) {
+            // STRATEGY: REFERENCE.BAHAI.ORG (Static Page Offsets + ref_brl Deep-Link Anchors)
+            const contentContainer = document.querySelector(CURRENT_SITE.contentSelector);
+            if (contentContainer && contentContainer.contains(selection.anchorNode)) {
+                payload.offsets = calculateOffsets(range, CURRENT_SITE.contentSelector);
+                payload.connected_anchors = collectReferenceBahaiAnchors(range, contentContainer);
+            } else {
+                return;
+            }
         } else {
             // STRATEGY: MEDIAWIKI
             const contentContainer = document.querySelector(CURRENT_SITE.contentSelector);
@@ -111,6 +120,87 @@ const handleSelection = () => {
 };
 
 // --- HELPERS ---
+
+const getRefAnchorName = (el: Element): string => {
+    const raw = (el.getAttribute('name') || el.getAttribute('id') || '').trim();
+    if (/^(gr\d+|pg[0-9ivxlcdm]+|fn\d+)$/i.test(raw)) {
+        return raw;
+    }
+    return '';
+};
+
+const findUpstreamRefAnchor = (node: Node | null, boundaryEl: Element): string => {
+    let curr: Node | null = node;
+    let fallbackPgOrFn = '';
+
+    while (curr && curr !== boundaryEl) {
+        if (curr instanceof Element && curr.tagName.toLowerCase() === 'a') {
+            const nm = getRefAnchorName(curr);
+            if (/^gr\d+$/i.test(nm)) return nm;
+            if (nm && !fallbackPgOrFn) fallbackPgOrFn = nm;
+        }
+
+        let sib = curr.previousSibling;
+        while (sib) {
+            if (sib instanceof Element) {
+                if (sib.tagName.toLowerCase() === 'a') {
+                    const nm = getRefAnchorName(sib);
+                    if (/^gr\d+$/i.test(nm)) return nm;
+                    if (nm && !fallbackPgOrFn) fallbackPgOrFn = nm;
+                }
+                const anchors = Array.from(sib.querySelectorAll('a[name], a[id]')).reverse();
+                for (const a of anchors) {
+                    const nm = getRefAnchorName(a);
+                    if (/^gr\d+$/i.test(nm)) return nm;
+                    if (nm && !fallbackPgOrFn) fallbackPgOrFn = nm;
+                }
+            }
+            sib = sib.previousSibling;
+        }
+        curr = curr.parentNode;
+    }
+
+    return fallbackPgOrFn;
+};
+
+const collectReferenceBahaiAnchors = (range: Range, contentContainer: Element): string[] => {
+    const relPage = getReferenceBahaiCanonicalPath()
+        .replace(/^\/+/, '')
+        .replace(/^en\/t\//i, '');
+
+    if (!relPage) return [];
+
+    const startAnchor = findUpstreamRefAnchor(range.startContainer, contentContainer);
+    const endAnchor = findUpstreamRefAnchor(range.endContainer, contentContainer);
+    const anchorNames: string[] = [];
+
+    if (startAnchor) {
+        anchorNames.push(startAnchor);
+    }
+
+    const common = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.commonAncestorContainer as Element)
+        : range.commonAncestorContainer.parentElement;
+
+    if (common && contentContainer.contains(common)) {
+        common.querySelectorAll('a[name], a[id]').forEach((a) => {
+            const nm = getRefAnchorName(a);
+            if (/^gr\d+$/i.test(nm) && range.intersectsNode(a) && !anchorNames.includes(nm)) {
+                anchorNames.push(nm);
+            }
+        });
+    }
+
+    if (endAnchor && !anchorNames.includes(endAnchor)) {
+        anchorNames.push(endAnchor);
+    }
+
+    if (anchorNames.length === 0) {
+        return [relPage];
+    }
+
+    return anchorNames.map((nm) => `${relPage}#${nm}`);
+};
 
 const isValidAnchor = (node: Node): boolean => {
     return (node instanceof Element) && 

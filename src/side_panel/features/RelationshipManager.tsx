@@ -27,6 +27,8 @@ export const RelationshipManager = () => {
   const [objectAuthor, setObjectAuthor] = useState('Other');
   const [relType, setRelType] = useState('commentary');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [relationships, setRelationships] = useState<any[]>([]);
   const [allRelationships, setAllRelationships] = useState<any[]>([]);
@@ -194,19 +196,29 @@ export const RelationshipManager = () => {
     return null;
   };
 
+  useEffect(() => {
+    setDeleteConfirmOpen(false);
+    setFormError(null);
+  }, [selectedUnit]);
+
   const handleDelete = async () => {
     if (!selectedUnit?.id) return;
-    if (!confirm("Are you sure you want to delete this link? Both ends will be removed.")) return;
+    if (!deleteConfirmOpen) {
+      setFormError(null);
+      setDeleteConfirmOpen(true);
+      return;
+    }
 
     setIsSubmitting(true);
+    setFormError(null);
     try {
       await del(`/api/contribute/unit/${selectedUnit.id}`);
-      alert("Link deleted.");
+      setDeleteConfirmOpen(false);
       clearSelection();
       setListRefreshKey(prev => prev + 1);
       chrome.tabs.reload();
     } catch (e: any) {
-      alert("Error deleting: " + e.message);
+      setFormError("Error deleting: " + (e.message || "Unknown error"));
     } finally {
       setIsSubmitting(false);
     }
@@ -215,6 +227,7 @@ export const RelationshipManager = () => {
   const handleSubmit = async () => {
     if (!subject || !object) return;
     setIsSubmitting(true);
+    setFormError(null);
 
     try {
       let subjectId = subject.type === 'existing' ? subject.unit.id : null;
@@ -257,13 +270,12 @@ export const RelationshipManager = () => {
         relationship_type: relType
       });
 
-      alert("Relationship Linked!");
       updateState('clear', null);
       setListRefreshKey(prev => prev + 1);
       chrome.tabs.reload();
 
     } catch (e: any) {
-      alert("Error linking: " + e.message);
+      setFormError("Error linking: " + (e.message || "Unknown error"));
     } finally {
       setIsSubmitting(false);
     }
@@ -348,18 +360,35 @@ export const RelationshipManager = () => {
          <h2 className="text-lg font-bold text-slate-800 pr-20 dark:text-slate-100">
            {canDeleteLink ? 'Manage Link' : 'Link Details'}
          </h2>
+         {formError && (
+           <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded border border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+             {formError}
+           </div>
+         )}
          <div className="p-4 bg-slate-100 rounded border border-slate-300 dark:bg-slate-900 dark:border-slate-700">
             <span className="text-xs font-bold text-slate-500 uppercase block mb-2 dark:text-slate-400">
               Selected {selectedUnit.unit_type === 'link_subject' ? 'Subject' : 'Object'}
             </span>
             <p className="text-sm italic text-slate-700 mb-4 dark:text-slate-300">"{selectedUnit.text_content}"</p>
             
+            {deleteConfirmOpen && (
+              <p className="text-xs text-red-600 dark:text-red-400 mb-3 font-medium">
+                Deleting this link removes both connected endpoints.
+              </p>
+            )}
+
             <div className="flex gap-2">
               <button 
-                onClick={clearSelection}
+                onClick={() => {
+                  if (deleteConfirmOpen) {
+                    setDeleteConfirmOpen(false);
+                  } else {
+                    clearSelection();
+                  }
+                }}
                 className="flex-1 py-2 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
               >
-                {canDeleteLink ? 'Back' : 'Close'}
+                {deleteConfirmOpen ? 'Cancel' : (canDeleteLink ? 'Back' : 'Close')}
               </button>
               {canDeleteLink && (
                 <button 
@@ -367,7 +396,7 @@ export const RelationshipManager = () => {
                   disabled={isSubmitting}
                   className="flex-1 py-2 bg-red-600 text-white font-bold rounded hover:bg-red-700 disabled:opacity-50"
                 >
-                  {isSubmitting ? "Deleting..." : "Delete Link"}
+                  {isSubmitting ? "Deleting..." : (deleteConfirmOpen ? "Confirm Delete?" : "Delete Link")}
                 </button>
               )}
             </div>
@@ -383,6 +412,12 @@ export const RelationshipManager = () => {
         <div className="flex items-center pr-20">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Knowledge Linker</h2>
         </div>
+
+        {formError && (
+          <div className="p-2.5 bg-red-50 text-red-700 text-xs rounded border border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+            {formError}
+          </div>
+        )}
         
         {/* SUBJECT */}
         <div className={`p-3 rounded border ${subject ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800' : 'bg-slate-50 border-slate-200 border-dashed dark:bg-slate-900 dark:border-slate-700'}`}>

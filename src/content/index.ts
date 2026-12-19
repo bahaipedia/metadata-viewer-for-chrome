@@ -28,6 +28,12 @@ const init = () => {
     }
 
     // 2. General Guards (if any for Bahai.org, add here)
+    if (CURRENT_SITE.isReferenceBahaiOrg) {
+        if (window.location.pathname.endsWith('-printable.html') || !document.getElementById('workselectiontext')) {
+            console.log("RAG Librarian: Non-reading reference.bahai.org page detected. Hibernating.");
+            return;
+        }
+    }
 
     // -----------------------------------------------------------
     // Safe to Initialize
