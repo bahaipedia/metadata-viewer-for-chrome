@@ -4,6 +4,68 @@
  */
 import { CURRENT_SITE } from './site_config';
 
+/**
+ * Extracts clean human-readable text from a DOM Range while stripping inline
+ * page-number badges (.pageNum on reference.bahai.org, .opage/.otright on bahai.works,
+ * .brl-pnum/.brl-location on bahai.org/library) and wiki [edit] links (.mw-editsection),
+ * without altering raw DOM character offsets used by calculateOffsets/findRangeFromOffsets.
+ */
+const NON_PROSE_RANGE_SELECTOR = '.pageNum, .opage, .otright, .mw-editsection, .brl-pnum, .brl-location';
+const BLOCK_TAG_NAMES = new Set([
+    'P', 'DIV', 'LI', 'BLOCKQUOTE', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SECTION', 'ARTICLE', 'PRE'
+]);
+
+export const extractCleanRangeText = (range: Range): string => {
+    const frag = range.cloneContents();
+
+    frag.querySelectorAll(NON_PROSE_RANGE_SELECTOR).forEach((el) => {
+        el.replaceWith(document.createTextNode(' '));
+    });
+
+    const NL_TOKEN = '\uE000';
+    frag.querySelectorAll('br').forEach((br) => {
+        br.replaceWith(document.createTextNode(NL_TOKEN));
+    });
+
+    const insertBlockBreaks = (root: ParentNode) => {
+        Array.from(root.childNodes).forEach((child) => {
+            if (child.nodeType === Node.ELEMENT_NODE) {
+                const el = child as Element;
+                insertBlockBreaks(el);
+                if (BLOCK_TAG_NAMES.has(el.tagName)) {
+                    el.appendChild(document.createTextNode(NL_TOKEN + NL_TOKEN));
+                }
+            }
+        });
+    };
+    insertBlockBreaks(frag);
+
+    const raw = (frag.textContent || '').replace(/[\r\n\t ]+/g, ' ');
+    return raw
+        .split(NL_TOKEN)
+        .map((line) => line.replace(/ {2,}/g, ' ').trim())
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+};
+
+/**
+ * Counts characters between `anchorNode` and `(targetNode, targetOffset)` on bahai.org/library
+ * using the exact same `.brl-pnum` / `.brl-location` skip filter as `renderRelativeRange` in highlighter.ts.
+ */
+export const countCleanBrlRelativeChars = (
+    anchorNode: Node,
+    targetNode: Node,
+    targetOffset: number
+): number => {
+    const range = document.createRange();
+    range.setStartAfter(anchorNode);
+    range.setEnd(targetNode, targetOffset);
+    const frag = range.cloneContents();
+    frag.querySelectorAll('.brl-pnum, .brl-location').forEach((el) => el.remove());
+    return (frag.textContent || '').length;
+};
+
 export const calculateOffsets = (range: Range, containerSelector: string = CURRENT_SITE.contentSelector) => {
     const container = document.querySelector(containerSelector);
     if (!container) return { start: 0, end: 0 }; 

@@ -1,5 +1,5 @@
 import { getPageMetadata } from './scraper';
-import { findRangeFromOffsets } from '@/utils/offset_calculator'; // Only used for mediawiki
+import { extractCleanRangeText, findRangeFromOffsets } from '@/utils/offset_calculator'; // Used for static DOM pages
 import { LogicalUnit } from '@/utils/types';
 import { CURRENT_SITE } from '@/utils/site_config';
 
@@ -293,8 +293,15 @@ const verifyAndHealUnits = async () => {
             const range = findRangeFromOffsets(unit.start_char_index, unit.end_char_index);
             if (range) {
                 const rangeText = range.toString();
-                // [CHANGED] Use the enhanced normalize function
-                if (rangeText === unit.text_content || normalize(rangeText) === normalize(unit.text_content)) {
+                const cleanRangeText = extractCleanRangeText(range);
+                const normUnit = normalize(unit.text_content);
+                // [CHANGED] Accept both page-stripped clean text and legacy [Page N] / .pageNum raw text
+                if (
+                    cleanRangeText === unit.text_content ||
+                    normalize(cleanRangeText) === normUnit ||
+                    rangeText === unit.text_content ||
+                    normalize(rangeText) === normUnit
+                ) {
                     isHealthy = true;
                 }
             }
@@ -322,16 +329,18 @@ const verifyAndHealUnits = async () => {
 
         if (result) {
             console.log(`[Healer] Repaired Unit ${unit.id} using anchor size ${result.usedAnchorSize}.`);
+            const healedRange = findRangeFromOffsets(result.start, result.end);
+            const healedCleanText = (healedRange && extractCleanRangeText(healedRange)) || result.newText;
             unit.start_char_index = result.start;
             unit.end_char_index = result.end;
-            unit.text_content = result.newText;
+            unit.text_content = healedCleanText;
             (unit as any).broken_index = 0; 
 
             updatesToSync.push({
                 id: unit.id,
                 start_char_index: result.start,
                 end_char_index: result.end,
-                text_content: result.newText,
+                text_content: healedCleanText,
                 broken_index: 0
             });
         } else {
@@ -844,6 +853,60 @@ const renderRelativeRange = (
             targetRange.setEnd(lastNode, lastNode.textContent?.length || 0);
             safeHighlightRange(targetRange, unit);
         }
+
+        // Continue into immediately following unanchored sibling blocks (e.g. verse stanzas / indented quotes)
+        // up to the next .brl-location[id] block if endOffset extends beyond scopeEl
+        if (charCount < endOffset) {
+            let nextSib = scopeEl.nextElementSibling as HTMLElement | null;
+            while (
+                nextSib &&
+                charCount < endOffset &&
+                !nextSib.classList.contains('brl-location') &&
+                !nextSib.querySelector('.brl-location[id]')
+            ) {
+                const remEnd = endOffset >= 99999 ? 99999 : (endOffset - charCount);
+                const sibWalker = document.createTreeWalker(nextSib, NodeFilter.SHOW_TEXT);
+                let sibChars = 0;
+                let sibNode;
+                while ((sibNode = sibWalker.nextNode())) {
+                    if (sibNode.parentElement?.closest('.brl-pnum')) continue;
+                    if (sibNode.parentElement?.classList.contains('brl-location')) continue;
+                    sibChars += sibNode.textContent?.length || 0;
+                }
+                if (sibChars > 0) {
+                    renderRelativeRange(nextSib, 0, Math.min(remEnd, sibChars), unit, nextSib);
+                    charCount += sibChars;
+                }
+                nextSib = nextSib.nextElementSibling as HTMLElement | null;
+            }
+        }
+    } else if (startOffset > charCount) {
+        // Selection started inside an unanchored sibling block following anchorEl's parent paragraph
+        let nextSib = scopeEl.nextElementSibling as HTMLElement | null;
+        let consumed = charCount;
+        while (
+            nextSib &&
+            !nextSib.classList.contains('brl-location') &&
+            !nextSib.querySelector('.brl-location[id]')
+        ) {
+            const sibWalker = document.createTreeWalker(nextSib, NodeFilter.SHOW_TEXT);
+            let sibChars = 0;
+            let sibNode;
+            while ((sibNode = sibWalker.nextNode())) {
+                if (sibNode.parentElement?.closest('.brl-pnum')) continue;
+                if (sibNode.parentElement?.classList.contains('brl-location')) continue;
+                sibChars += sibNode.textContent?.length || 0;
+            }
+            if (consumed + sibChars >= startOffset && sibChars > 0) {
+                const relStart = Math.max(0, startOffset - consumed);
+                const relEnd = endOffset >= 99999 ? 99999 : Math.max(relStart, endOffset - consumed);
+                renderRelativeRange(nextSib, relStart, relEnd, unit, nextSib);
+                return;
+            }
+            consumed += sibChars;
+            nextSib = nextSib.nextElementSibling as HTMLElement | null;
+        }
+        console.error(`[Highlighter] FAILED. Scanned ${consumed} chars. Never reached StartOffset ${startOffset}.`);
     } else {
         console.error(`[Highlighter] FAILED. Scanned ${charCount} chars. Never reached StartOffset ${startOffset}.`);
     }

@@ -1,5 +1,5 @@
 import { getPageMetadata, getReferenceBahaiCanonicalPath } from './scraper';
-import { calculateOffsets } from '@/utils/offset_calculator';
+import { calculateOffsets, countCleanBrlRelativeChars, extractCleanRangeText } from '@/utils/offset_calculator';
 import { CURRENT_SITE } from '@/utils/site_config';
 
 let debounceTimer: NodeJS.Timeout;
@@ -13,15 +13,21 @@ const handleSelection = () => {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(async () => {
         const selection = window.getSelection();
-        const selectedText = selection?.toString().trim();
+        const rawSelectedText = selection?.toString().trim();
 
-        if (!selection || !selectedText || selectedText.length < 5) {
+        if (!selection || selection.rangeCount === 0 || !rawSelectedText || rawSelectedText.length < 5) {
+            chrome.runtime.sendMessage({ type: 'SELECTION_CLEARED' });
+            return;
+        }
+
+        const range = selection.getRangeAt(0);
+        const selectedText = extractCleanRangeText(range) || rawSelectedText;
+        if (selectedText.length < 5) {
             chrome.runtime.sendMessage({ type: 'SELECTION_CLEARED' });
             return;
         }
 
         const context = getPageMetadata();
-        const range = selection.getRangeAt(0);
         let payload: any = {
             type: 'TEXT_SELECTED',
             text: selectedText,
@@ -239,8 +245,5 @@ const findUpstreamAnchor = (node: Node | null): { id: string, node: Node } | nul
 };
 
 const calculateRelativeOffset = (anchorNode: Node, targetNode: Node, targetOffset: number): number => {
-    const range = document.createRange();
-    range.setStartAfter(anchorNode);
-    range.setEnd(targetNode, targetOffset);
-    return range.toString().length;
+    return countCleanBrlRelativeChars(anchorNode, targetNode, targetOffset);
 };
